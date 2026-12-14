@@ -72,7 +72,7 @@ func Run(e fudeclient.Session) error {
 			if pasting {
 				paste.Reset()
 			} else {
-				e.Paste(paste.String())
+				e.Paste(lineEnds.Replace(paste.String()))
 			}
 		case *tcell.EventKey:
 			switch {

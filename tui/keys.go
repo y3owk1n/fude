@@ -87,13 +87,20 @@ func key(k tcell.Key, mods tcell.ModMask, str string) vim.Key {
 	return ""
 }
 
-// text returns what a key inside a paste stands for.
+// text returns what a key inside a paste stands for. A raw line feed in a
+// paste reads as Ctrl and j.
 func text(ev *tcell.EventKey) string {
-	switch ev.Key() {
-	case tcell.KeyEnter:
-		return "\n"
-	case tcell.KeyTab:
+	switch {
+	case ev.Key() == tcell.KeyEnter:
+		return "\r"
+	case ev.Key() == tcell.KeyTab:
 		return "\t"
+	case ev.Modifiers()&tcell.ModCtrl != 0 && ev.Str() == "j":
+		return "\n"
 	}
 	return ev.Str()
 }
+
+// lineEnds turns each line end in a paste into LF, whether it was CR, LF or
+// CR and LF.
+var lineEnds = strings.NewReplacer("\r\n", "\n", "\r", "\n")

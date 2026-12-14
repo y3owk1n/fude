@@ -171,6 +171,37 @@ func TestB141CtrlH(t *testing.T) {
 	}
 }
 
+// B8
+func TestB8PasteLineEnds(t *testing.T) {
+	in := make(chan []byte, 1)
+	s, err := screen(typed{in}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	in <- []byte("\x1b[200~a = 1\nb = 2\r\nc\r[d]\x1b[201~")
+	var paste strings.Builder
+	for {
+		select {
+		case ev := <-s.EventQ():
+			switch ev := ev.(type) {
+			case *tcell.EventPaste:
+				if ev.Start() {
+					continue
+				}
+				if got, want := lineEnds.Replace(paste.String()), "a = 1\nb = 2\nc\n[d]"; got != want {
+					t.Fatalf("paste read as %q, want %q", got, want)
+				}
+				return
+			case *tcell.EventKey:
+				paste.WriteString(text(ev))
+			}
+		case <-time.After(editortest.Patience):
+			t.Fatalf("paste read as %q and no end", paste.String())
+		}
+	}
+}
+
 // B197
 func TestB197FrameAfterFrame(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a.go")
