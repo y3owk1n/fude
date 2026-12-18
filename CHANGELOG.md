@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.6](https://github.com/y3owk1n/fude/compare/v0.4.5...v0.4.6) (2026-12-18)
+
+
+### Features
+
+* **vim:** match a typed non-ASCII pattern as it is under a fold ([41d5057](https://github.com/y3owk1n/fude/commit/41d5057b3e9091cb318bd7e29f73088322585ef4))
+
+
+### Bug Fixes
+
+* **editor:** typing while the finder's first match runs no longer crashes it ([561ec78](https://github.com/y3owk1n/fude/commit/561ec78b712b81c837e74b707bf11232504d94f0))
+* **tui:** a paste whose lines end in line feeds keeps them ([0fc887b](https://github.com/y3owk1n/fude/commit/0fc887b1562a53693efe58331e7b16ee343b542c))
+
 ## [0.4.5](https://github.com/y3owk1n/fude/compare/v0.4.4...v0.4.5) (2026-11-23)
 
 
