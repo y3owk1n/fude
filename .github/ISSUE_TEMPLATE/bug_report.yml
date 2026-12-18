@@ -1,0 +1,101 @@
+name: Bug report
+description: fude did something wrong, crashed or lost work
+labels: ["bug"]
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Please check [existing issues](https://github.com/y3owk1n/fude/issues?q=is%3Aissue) first. Where fude differs from Neovim on purpose, the README's [list](https://github.com/y3owk1n/fude#where-it-drifts-from-neovim) says so.
+
+    - type: checkboxes
+      attributes:
+          label: Pre-flight checks
+          options:
+              - label: I have searched existing issues and this bug has not been reported yet
+                required: true
+
+    - type: input
+      attributes:
+          label: fude version
+          description: Run `fude version` and paste the output.
+          placeholder: fude v0.4.6
+      validations:
+          required: true
+
+    - type: dropdown
+      attributes:
+          label: Operating system
+          options:
+              - macOS
+              - Linux
+              - Windows
+      validations:
+          required: true
+
+    - type: dropdown
+      attributes:
+          label: Architecture
+          options:
+              - arm64
+              - amd64
+      validations:
+          required: true
+
+    - type: dropdown
+      attributes:
+          label: Where fude ran
+          multiple: true
+          options:
+              - A terminal
+              - A window (--gui)
+              - A browser (--web)
+              - Attached, shared or joined
+      validations:
+          required: true
+
+    - type: input
+      attributes:
+          label: Terminal
+          description: The terminal and its version, if fude ran in one, and tmux or another multiplexer if you use one.
+          placeholder: Ghostty 1.2, tmux 3.5
+      validations:
+          required: false
+
+    - type: textarea
+      attributes:
+          label: What happened?
+          description: Include any message fude showed, and what `$XDG_STATE_HOME/fude/log` says around it.
+      validations:
+          required: true
+
+    - type: textarea
+      attributes:
+          label: What did you expect?
+          description: For a Vim key or command, what Neovim does with the same keys helps most.
+      validations:
+          required: true
+
+    - type: textarea
+      attributes:
+          label: Steps to reproduce
+          description: The keys you typed from opening the file, and the file's text if it matters. `fude --clean` reads no config, so try it there first.
+          placeholder: |
+              1. fude --clean main.go
+              2. ciw
+      validations:
+          required: true
+
+    - type: textarea
+      attributes:
+          label: Config
+          description: The sections of `config.toml` that matter, and any plugins you run.
+          render: toml
+      validations:
+          required: false
+
+    - type: textarea
+      attributes:
+          label: Screenshots or recordings
+          description: Attach a screenshot or short recording of a drawing or window bug.
+      validations:
+          required: false

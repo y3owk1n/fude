@@ -1,0 +1,28 @@
+version: 2
+updates:
+    # Each module of fude has its own go.mod. release-please moves the
+    # requires between them at a release, so dependabot ignores them.
+    - package-ecosystem: "gomod"
+      directories:
+          - "/"
+          - "/api"
+          - "/cmd/fude"
+          - "/core"
+          - "/frontend"
+          - "/plugin"
+          - "/protocol"
+          - "/sdk"
+          - "/syntax"
+          - "/vim"
+      schedule:
+          interval: "weekly"
+      ignore:
+          - dependency-name: "github.com/y3owk1n/fude*"
+      groups:
+          go:
+              patterns: ["*"]
+
+    - package-ecosystem: "github-actions"
+      directory: "/"
+      schedule:
+          interval: "weekly"
