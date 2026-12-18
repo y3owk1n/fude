@@ -251,6 +251,7 @@ type Machine struct {
 		pattern string
 		forward bool
 		offset  string // e, s or b with a count, or a count of lines, as /pat/e+1 gives
+		typed   bool   // the pattern came from the keys, not the text as * takes it
 	}
 	hl                    bool                    // matches of the last search are highlighted
 	res                   map[patternKey]*pattern // compiled patterns, as a search and a :s preview take turns
@@ -398,7 +399,7 @@ func (m *Machine) SetRegister(name rune, s Saved) error {
 // SetSearch makes pattern the last search, which n finds, going forward or
 // back, and highlights its matches.
 func (m *Machine) SetSearch(pattern string, forward bool) {
-	m.search.pattern, m.search.forward, m.search.offset, m.hl = pattern, forward, "", true
+	m.search.pattern, m.search.forward, m.search.offset, m.search.typed, m.hl = pattern, forward, "", false, true
 }
 
 // Search returns the last search's pattern, "" before any, and whether it

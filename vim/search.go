@@ -14,11 +14,19 @@ import (
 func (m *Machine) compile(src string) (*pattern, error) {
 	// With smartcase, an uppercase letter in the pattern asks for case.
 	ignore := m.ignoreCase && !(m.smartCase && hasUpper(src))
-	key := patternKey{src, m.lastRep, ignore}
+	// A pattern the user typed with a non-ASCII character matches the text
+	// as it is. A pattern taken from the text keeps the fold (B608).
+	typed := src != m.multi && (src != m.search.pattern || m.search.typed)
+	exact := typed && strings.IndexFunc(src, func(r rune) bool { return r >= utf8.RuneSelf }) >= 0
+	key := patternKey{src, m.lastRep, ignore, exact}
 	if p, ok := m.res[key]; ok {
 		return p, nil
 	}
-	p, err := compile(src, m.lastRep, ignore, m.speller)
+	sp := m.speller
+	if exact {
+		sp = nil
+	}
+	p, err := compile(src, m.lastRep, ignore, sp)
 	if err != nil {
 		return nil, err
 	}
@@ -33,10 +41,11 @@ func (m *Machine) compile(src string) (*pattern, error) {
 }
 
 // patternKey is what a compiled pattern depends on: its source, the
-// replacement ~ stands for, and whether it ignores case.
+// replacement ~ stands for, whether it ignores case and whether it skips
+// the fold.
 type patternKey struct {
-	src, rep string
-	ignore   bool
+	src, rep      string
+	ignore, exact bool
 }
 
 // IgnoreCase sets whether searches and substitutes ignore case, and
@@ -585,6 +594,7 @@ func (m *Machine) substitute(first, last int, pat, rep, flags string) error {
 	rep = replaceTilde(rep, m.lastRep)
 	m.lastRep = rep
 	m.lastSub.pattern, m.lastSub.rep, m.lastSub.flags = pat, rep, flags
+	m.search.typed = m.search.typed || pat != m.search.pattern
 	m.search.pattern, m.search.forward, m.hl = pat, true, true
 	edits, err := m.subEdits(first, LineEnd(m.h.Text(), last), pat, rep, flags)
 	if err != nil {

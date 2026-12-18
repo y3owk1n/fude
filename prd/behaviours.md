@@ -3073,7 +3073,10 @@ Tested through `vim/`'s exported API with a minimal host over a byte slice.
   the host's text, and search offsets count its characters. Case rules and
   word edges apply to the spelling, and `smart_case` reads the pattern as
   typed. With 深 spelled `Shen` and 圳 `Zhen`, `/zh` finds 圳 and `/en`
-  finds nothing.
+  finds nothing. A pattern typed with a non-ASCII character matches the
+  text as it is, so with é spelled `e`, `/e` finds e and é but `/é` finds
+  only é. A pattern taken from the text, as `*`, `gd` and the multicursor
+  search take it, keeps the fold.
 - B609 [2] A host may measure how far along its line a place is in its
   own units, such as the pixels a proportional font takes, with
   `Host.Goal`. `Host.AtGoal` names the place on a line nearest such a

@@ -294,7 +294,7 @@ func starMotion(m *Machine, x motionCall) (int, kind) {
 	if x.cmd[0] != 'g' {
 		word = `\<` + word + `\>`
 	}
-	m.search.pattern, m.search.forward, m.search.offset = word, strings.HasSuffix(x.cmd, "*"), ""
+	m.search.pattern, m.search.forward, m.search.offset, m.search.typed = word, strings.HasSuffix(x.cmd, "*"), "", false
 	return m.seek(x.c, m.search.pattern, m.search.forward, x.n)
 }
 
@@ -307,7 +307,7 @@ func declMotion(m *Machine, x motionCall) (int, kind) {
 		m.msg = "no word under the cursor"
 		return x.c, failed
 	}
-	m.search.pattern, m.search.forward, m.search.offset = `\<`+word+`\>`, true, ""
+	m.search.pattern, m.search.forward, m.search.offset, m.search.typed = `\<`+word+`\>`, true, "", false
 	p, err := m.compile(m.search.pattern)
 	if err != nil {
 		m.msg = err.Error()
@@ -374,7 +374,7 @@ func markMotion(m *Machine, x motionCall) (int, kind) {
 func searchForMotion(m *Machine, x motionCall) (int, kind) {
 	parts := splitDelim(x.cmd[1:], x.cmd[0])
 	if parts[0] != "" {
-		m.search.pattern = parts[0]
+		m.search.pattern, m.search.typed = parts[0], true
 	}
 	m.search.forward, m.search.offset = x.cmd[0] == '/', ""
 	if len(parts) > 1 {

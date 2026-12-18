@@ -587,6 +587,7 @@ func (m *Machine) global(first, last int, pat, cmd string, match bool) error {
 	if err != nil {
 		return err
 	}
+	m.search.typed = m.search.typed || pat != m.search.pattern
 	m.search.pattern, m.search.forward, m.hl = pat, true, true
 	t := m.h.Text()
 	var found []int

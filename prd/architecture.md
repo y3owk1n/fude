@@ -262,7 +262,8 @@ way a plugin will.
 
 A host whose keys type only ASCII sets `Machine.Fold`, and every pattern
 then matches the text as the fold spells it, such as 深圳 as `ShenZhen`
-(B608). The machine folds the text a line at a time and keeps each line
+(B608). A pattern the user typed with a non-ASCII character matches the
+text as it is. The machine folds the text a line at a time and keeps each line
 it folded, keyed by its text. So a search and the highlights after it
 fold a line once, and an edit folds again only the lines it changed. The
 regexp runs on the spelling, and each match maps back to the host's

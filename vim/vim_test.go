@@ -618,7 +618,7 @@ func romanize(s string) (string, [][2]int) {
 
 // B608
 func TestB608Fold(t *testing.T) {
-	const start = "深圳 café 深圳"
+	const start = "深圳 café 深圳 e"
 	for _, c := range []struct {
 		keys, want string
 		cursor     int
@@ -629,12 +629,15 @@ func TestB608Fold(t *testing.T) {
 		{`/n\=zh<CR>`, start, 3},
 		{"/e<CR>", start, 10},
 		{"*", start, 13},
-		{":s/zhen/X/<CR>", "深X café 深圳", 0},
-		{":s/sh/&&/<CR>", "深深圳 café 深圳", 0},
-		{`:s/caf圳\=/X/<CR>`, "深圳 Xé 深圳", 0},
-		{"d/zh<CR>", "圳 café 深圳", 0},
+		{":s/zhen/X/<CR>", "深X café 深圳 e", 0},
+		{":s/sh/&&/<CR>", "深深圳 café 深圳 e", 0},
+		{`:s/caf圳\=/X/<CR>`, "深圳 Xé 深圳 e", 0},
+		{"d/zh<CR>", "圳 café 深圳 e", 0},
 		{"/Zh<CR>", start, 3},
 		{"/ZH<CR>", start, 0},
+		{"/e<CR>n", start, 20},
+		{"/é<CR>n", start, 10},
+		{"/é<CR>/<CR>", start, 10},
 	} {
 		h := &host{text: start}
 		m := vim.New(h)
