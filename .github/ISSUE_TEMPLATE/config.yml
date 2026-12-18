@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+    - name: Questions and discussion
+      url: https://github.com/y3owk1n/fude/discussions
+      about: Ask how to use fude, share a config, or discuss an idea before you open an issue.
+    - name: Where fude differs from Neovim
+      url: https://github.com/y3owk1n/fude#where-it-drifts-from-neovim
+      about: The README lists where fude works differently from Neovim on purpose.
