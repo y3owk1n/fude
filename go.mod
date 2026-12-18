@@ -4,9 +4,10 @@ go 1.27.0
 
 require (
 	github.com/charmbracelet/ultraviolet v0.0.0-20261008173134-6b8d4baf91b4
-	github.com/charmbracelet/x/ansi v0.11.9
-	github.com/charmbracelet/x/vt v0.1.0
+	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/charmbracelet/x/vt v0.1.2
 	github.com/clipperhouse/displaywidth v0.11.0
+	github.com/ebitengine/purego v0.11.1
 	github.com/gdamore/tcell/v3 v3.6.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/y3owk1n/fude/api v0.4.6 // x-release-please-version
@@ -16,7 +17,7 @@ require (
 	github.com/y3owk1n/fude/protocol v0.4.6 // x-release-please-version
 	github.com/y3owk1n/fude/syntax v0.4.6 // x-release-please-version
 	github.com/y3owk1n/fude/vim v0.4.6 // x-release-please-version
-	golang.org/x/sys v0.49.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
@@ -26,7 +27,6 @@ require (
 	github.com/charmbracelet/x/termios v0.1.1 // indirect
 	github.com/charmbracelet/x/windows v0.2.2 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
-	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-pointer v0.0.1 // indirect
