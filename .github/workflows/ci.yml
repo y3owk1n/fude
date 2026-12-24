@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# A newer push makes the running checks obsolete, on a pull request and on
+# main. The run on main's newest commit checks everything merged before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     # The release pull request only moves versions and the changelog, and
