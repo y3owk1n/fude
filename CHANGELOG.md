@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.7](https://github.com/y3owk1n/fude/compare/v0.4.6...v0.4.7) (2026-12-26)
+
+
+### Features
+
+* **gui:** an app icon ([#23](https://github.com/y3owk1n/fude/issues/23)) ([45e7281](https://github.com/y3owk1n/fude/commit/45e728112afc1e431b9c1efbe48941b840dd82d4))
+
 ## [0.4.6](https://github.com/y3owk1n/fude/compare/v0.4.5...v0.4.6) (2026-12-18)
 
 
