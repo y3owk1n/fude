@@ -1494,8 +1494,8 @@ Where fude departs, the line says so and cites the departure in
   alert once. With `--gui`, an alert while the window is not in front
   bounces the Dock's icon once, and from an app bundle it also shows the
   message in the system's notification.
-- B565 [10] `just app` builds `bin/Fude.app`, fude as a macOS app,
-  unsigned and with no icon for now. A release's macOS zips hold it, and
+- B565 [10] `just app` builds `bin/Fude.app`, fude as a macOS app
+  with fude's icon, unsigned for now. A release's macOS zips hold it, and
   oku installs it in `~/Applications`, from a zip or from a build of main.
   Opening it shows fude in its window, as `fude --gui` does, with the PATH
   the user's login shell sets, so language servers are found as in a
@@ -1541,7 +1541,8 @@ Where fude departs, the line says so and cites the departure in
   or Alt or one that types no character, goes to the session as it is.
 - B572 [10] With `--gui` on Linux, an alert while the window is not active
   shows in the desktop's notification (B564). oku installs `fude-gui`,
-  which runs `fude --gui`, and a launcher entry, Fude, that runs it.
+  which runs `fude --gui`, and a launcher entry, Fude, that runs it
+  and shows fude's icon.
 - B573 [10] With `--gui` on Windows, fude shows a session in a Win32
   window drawn with Direct2D and DirectWrite, as on macOS (B547). Each
   window of the layout is a pane of the window's splits, its text over its
@@ -1589,6 +1590,7 @@ Where fude departs, the line says so and cites the departure in
 - B580 [10] On Windows, `fude-gui.exe` is fude built with no console, and
   it opens its window as `fude --gui` does. The release zips hold it, and
   oku adds Fude to the Start menu, which runs it.
+  `fude.exe`, `fude-gui.exe` and the window have fude's icon.
 - B581 [10] With `--gui` on macOS, VoiceOver and other assistive apps read
   the window. Each window's text is a text area named by its buffer, with
   the buffer's whole text, or a terminal's screen in terminal mode. The

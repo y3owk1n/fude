@@ -1036,11 +1036,11 @@ style unless the program asks for version 6 of the common controls. The
 program asks in its manifest, a resource linked into the binary. `gui/`
 holds that resource as a `.syso` file for each Windows architecture,
 which Go links into every Windows binary that imports `gui/`, its tests
-too. `just winres` writes them with go-winres, and they are checked in,
-as the test plugins' `.wasm` files are, so `go build` and `go install`
-need no step of their own. The standard library cannot write a
-resource, and activating a manifest at run time needs a file on disk and
-more Win32 code.
+too. The resource also holds fude's icon. `just winres` writes the files
+with go-winres, and they are checked in, as the test plugins' `.wasm` files
+are, so `go build` and `go install` need no step of their own. The
+standard library cannot write a resource, and activating a manifest at run
+time needs a file on disk and more Win32 code.
 
 Why, as of 2026-10-24: the user chose the system's list view for
 Windows' lists (D68) and an embedded manifest over activating one at

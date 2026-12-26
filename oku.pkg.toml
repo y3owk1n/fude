@@ -40,7 +40,7 @@ match = { os = "linux", arch = "arm64", libc = "glibc" }
 url = "https://github.com/y3owk1n/fude/releases/download/{{tag}}/fude-linux-arm64.zip"
 sha256_url = "https://github.com/y3owk1n/fude/releases/download/{{tag}}/fude-linux-arm64.zip.sha256"
 bin = ["bin/fude", { name = "fude-gui", run = "{{pkg}}/bin/fude", args = ["--gui"] }]
-app = [{ path = "fude-gui", name = "Fude" }]
+app = [{ path = "fude-gui", name = "Fude", icon = "share/icons/hicolor/512x512/apps/fude.png" }]
 man = ["share/man/man1/fude.1", "share/man/man5/fude-config.5", "share/man/man7/fude-guide.7"]
 
 [[artifact]]
@@ -48,7 +48,7 @@ match = { os = "linux", arch = "amd64", libc = "glibc" }
 url = "https://github.com/y3owk1n/fude/releases/download/{{tag}}/fude-linux-amd64.zip"
 sha256_url = "https://github.com/y3owk1n/fude/releases/download/{{tag}}/fude-linux-amd64.zip.sha256"
 bin = ["bin/fude", { name = "fude-gui", run = "{{pkg}}/bin/fude", args = ["--gui"] }]
-app = [{ path = "fude-gui", name = "Fude" }]
+app = [{ path = "fude-gui", name = "Fude", icon = "share/icons/hicolor/512x512/apps/fude.png" }]
 man = ["share/man/man1/fude.1", "share/man/man5/fude-config.5", "share/man/man7/fude-guide.7"]
 
 # fude-gui.exe is fude with no console, and the Start menu's Fude runs it
@@ -174,7 +174,7 @@ install = { bin = ["fude"], man = ["man/fude.1", "man/fude-config.5", "man/fude-
 when = { os = "darwin" }
 
 [[build.step]]
-install = { bin = ["fude", { name = "fude-gui", run = "{{prefix}}/bin/fude", args = ["--gui"] }], man = ["man/fude.1", "man/fude-config.5", "man/fude-guide.7"], app = [{ path = "fude-gui", name = "Fude" }] }
+install = { bin = ["fude", { name = "fude-gui", run = "{{prefix}}/bin/fude", args = ["--gui"] }], man = ["man/fude.1", "man/fude-config.5", "man/fude-guide.7"], app = [{ path = "fude-gui", name = "Fude", icon = "gui/app/icon.png" }] }
 when = { os = "linux" }
 
 # Windows has no man, so it takes fude and fude-gui.exe. fude-gui.exe is

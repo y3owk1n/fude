@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="gui/app/icon.png" width="128" alt="">
+
 # fude
 
 **Vim's grammar, with everything built in.**
