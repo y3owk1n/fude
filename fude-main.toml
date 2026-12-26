@@ -124,7 +124,7 @@ install = { bin = ["fude"], man = ["man/fude.1", "man/fude-config.5", "man/fude-
 when = { os = "darwin" }
 
 [[build.step]]
-install = { bin = ["fude", { name = "fude-gui", run = "{{prefix}}/bin/fude", args = ["--gui"] }], man = ["man/fude.1", "man/fude-config.5", "man/fude-guide.7"], app = [{ path = "fude-gui", name = "Fude" }] }
+install = { bin = ["fude", { name = "fude-gui", run = "{{prefix}}/bin/fude", args = ["--gui"] }], man = ["man/fude.1", "man/fude-config.5", "man/fude-guide.7"], app = [{ path = "fude-gui", name = "Fude", icon = "gui/app/icon.png" }] }
 when = { os = "linux" }
 
 # Windows has no man, so it takes fude and fude-gui.exe. fude-gui.exe is

@@ -66,13 +66,16 @@ func Run(s client.Session) error {
 	return nil
 }
 
+// appIcon is fude's icon, which just winres puts in the binary as resource 1.
+func appIcon() uintptr { return call(loadIcon, call(getModuleHandle, 0), 1) }
+
 // startApp makes the windows' class, the message window and the fonts.
 // Each window takes its monitor's DPI.
 func startApp() {
 	call(setDpiAwareness, ^uintptr(3))
 	className = cwide("fude")
 	instance := call(getModuleHandle, 0)
-	wc := wndClass{proc: syscall.NewCallback(wndProc), instance: instance, name: className, cursor: call(loadCursor, 0, 32512)}
+	wc := wndClass{proc: syscall.NewCallback(wndProc), instance: instance, name: className, icon: appIcon(), cursor: call(loadCursor, 0, 32512)}
 	wc.size = uint32(unsafe.Sizeof(wc))
 	call(registerClass, uintptr(unsafe.Pointer(&wc)))
 	mainHwnd = call(createWindow, 0, uintptr(unsafe.Pointer(className)), 0, 0, 0, 0, 0, 0, ^uintptr(2), 0, instance, 0)
@@ -557,7 +560,7 @@ type notifyIcon struct {
 // puts in the notification area while it is open (B564, B579).
 func (w *window) notify(text string) {
 	// NIF_INFO, NIF_ICON and NIF_TIP, with the application's icon.
-	n := notifyIcon{hwnd: w.hwnd, id: 1, flags: 0x10 | 0x2 | 0x4, icon: call(loadIcon, 0, 32512)}
+	n := notifyIcon{hwnd: w.hwnd, id: 1, flags: 0x10 | 0x2 | 0x4, icon: appIcon()}
 	n.size = uint32(unsafe.Sizeof(n))
 	copy(n.tip[:127], wide("fude"))
 	copy(n.infoTitle[:63], wide("fude"))

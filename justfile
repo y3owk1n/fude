@@ -40,7 +40,7 @@ build:
     go build -o bin/fude ./cmd/fude
 
 # Build bin/Fude.app, fude in a macOS app that opens in its window,
-# unsigned and with no icon (B565).
+# unsigned (B565).
 app: build
     sh gui/app/bundle.sh bin/fude bin/Fude.app
 
@@ -61,9 +61,30 @@ wasm:
     for d in plugin/testdata/*/; do go run ./cmd/fude plugin build $d || exit 1; done
 
 # Write the resource that gives fude's Windows window the system's current
-# common controls (D69), linked into every Windows binary that imports gui.
+# common controls (D69) and fude's icon, linked into every Windows binary
+# that imports gui.
 winres:
-    go-winres simply --arch amd64,arm64 --manifest gui --out gui/rsrc
+    go-winres simply --arch amd64,arm64 --manifest gui --icon gui/app/icon.png --out gui/rsrc
+
+# Draw gui/app/icon.svg into icon.icns for Fude.app and icon.png for Windows
+# and Linux, then run winres. The png has no margin around the tile. This
+# needs macOS. macOS 27 draws a grey plate behind an icns that has 16 or 32
+# point sizes, so icon.icns leaves them out.
+icon: && winres
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    mkdir "$tmp/icon.iconset"
+    draw() { sips -s format png -z "$1" "$1" gui/app/icon.svg --out "$2" > /dev/null; }
+    for size in 128 256 512; do
+        draw $size "$tmp/icon.iconset/icon_${size}x$size.png"
+        draw $((size * 2)) "$tmp/icon.iconset/icon_${size}x$size@2x.png"
+    done
+    iconutil -c icns -o gui/app/icon.icns "$tmp/icon.iconset"
+    draw 1024 "$tmp/icon.png"
+    sips -c 824 824 "$tmp/icon.png" > /dev/null
+    sips -z 512 512 "$tmp/icon.png" --out gui/app/icon.png > /dev/null
 
 # Record a README demo with VHS, fude.tape unless tape names another (demos/README.md).
 demo tape="fude":

@@ -75,6 +75,8 @@ jobs:
           host/fude man guide > dist/share/man/man7/fude-guide.7
           # The window runs only on macOS, so only its zips hold the app (B565).
           [ "${{ matrix.os }}" != darwin ] || sh gui/app/bundle.sh dist/bin/fude dist/Fude.app
+          # The Linux launcher entry's icon (B572).
+          [ "${{ matrix.os }}" != linux ] || install -Dm644 gui/app/icon.png dist/share/icons/hicolor/512x512/apps/fude.png
           cp LICENSE README.md dist/
           (cd dist && zip -qr "../$NAME.zip" .)
           shasum -a 256 "$NAME.zip" > "$NAME.zip.sha256"
