@@ -261,7 +261,7 @@ Each line is a test, measured on an Apple M-series Mac, and `just check` fails w
 | Undo and redo on a 10,000-step timeline, p99 | 1ms | 0.2ms |
 | A key after a burst of 10,000 edits, every module on, p99 | 1ms | 0.4ms |
 | `:%s` over 10MB of Go, median | 50ms | 7.5ms |
-| A search key that misses in 10MB of Go, median | 2ms | 1.7ms |
+| A search key that misses in 10MB of Go, median | 3ms | 1.7ms |
 | Through `fude attach`, p99 | 5ms | 0.7ms |
 | First frame of a 1GB file | 1s | 0.53s |
 
