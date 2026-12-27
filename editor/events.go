@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/y3owk1n/fude/api"
@@ -55,13 +56,25 @@ type answers struct {
 // answer is what l's plugin made of ev, which read t while the open buffers
 // were at the versions seen.
 type answer struct {
-	l    *listener
-	ev   event
-	t    kernel.Snapshot
-	seen map[int]kernel.Version
-	res  api.Result
-	err  error
+	l     *listener
+	ev    event
+	scope api.Scope // what the plugin reads
+	t     kernel.Snapshot
+	seen  map[int]kernel.Version
+	res   api.Result
+	err   error
 }
+
+// round is the events of one turn. Most handlers take less time than starting
+// a goroutine, so one goroutine runs them all unless they are slow.
+type round struct {
+	asked []*answer
+	next  atomic.Int32 // the first of asked no goroutine took
+}
+
+// patience is how long a goroutine works on a round before another one starts
+// on it.
+const patience = time.Millisecond
 
 // stream is a stream job that runs. It holds what ends the job and, for a
 // fed one, where the text sent to it goes (B385).
@@ -258,8 +271,8 @@ func (ed *Editor) turn() {
 }
 
 // handOut hands each plugin that is free its next event, with the text and
-// all else it reads as they are now. The plugins
-// share the parts of the scope that are the same for all of them.
+// all else it reads as they are now. The plugins share the parts of the scope
+// that are the same for all of them.
 func (ed *Editor) handOut() {
 	type about struct {
 		e *Session
@@ -267,6 +280,7 @@ func (ed *Editor) handOut() {
 	}
 	scopes := map[about]api.Scope{}
 	var seen map[int]kernel.Version
+	r := &round{}
 	for _, l := range ed.listeners {
 		if l.handling {
 			continue
@@ -298,14 +312,33 @@ func (ed *Editor) handOut() {
 			scope.About = maps.Clone(scope.About)
 			maps.Copy(scope.About, ev.extra)
 		}
-		go ed.hear(&answer{l: l, ev: ev, t: t, seen: seen}, scope)
+		r.asked = append(r.asked, &answer{l: l, ev: ev, scope: scope, t: t, seen: seen})
+	}
+	if len(r.asked) > 0 {
+		go ed.work(r)
 	}
 }
 
-// hear runs the plugin's handler for a's event off the loop, then queues a
-// turn to apply the answer.
-func (ed *Editor) hear(a *answer, scope api.Scope) {
-	p, name := a.l.p, a.ev.name
+// work runs the handlers of r that no goroutine took, then queues a turn to
+// apply the answers. While a handler is slow, another goroutine runs the ones
+// after it.
+func (ed *Editor) work(r *round) {
+	if int(r.next.Load()) < len(r.asked) {
+		defer time.AfterFunc(patience, func() { ed.work(r) }).Stop()
+	}
+	for {
+		i := int(r.next.Add(1)) - 1
+		if i >= len(r.asked) {
+			break
+		}
+		ed.hear(r.asked[i])
+	}
+	ed.queueTurn()
+}
+
+// hear runs the plugin's handler for a's event.
+func (ed *Editor) hear(a *answer) {
+	p, name, scope := a.l.p, a.ev.name, a.scope
 	if a.ev.detail != "" {
 		name += " " + a.ev.detail
 	}
@@ -324,7 +357,6 @@ func (ed *Editor) hear(a *answer, scope api.Scope) {
 	ed.answers.mu.Lock()
 	ed.answers.got = append(ed.answers.got, a)
 	ed.answers.mu.Unlock()
-	ed.queueTurn()
 }
 
 // Still reports, once, whether the work Queue gave last changed nothing a

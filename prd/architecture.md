@@ -734,8 +734,11 @@ Each plugin that subscribes has its own list of events to hear, and
 emitting only adds to that list, so it never blocks. An event of a name
 and buffer already on the list replaces the one there. The editor loop
 runs a turn for all the plugins at once. A turn hands every plugin that is
-not busy its next event, with the buffer's text at that moment. Each
-handler runs on a goroutine of its own, so a slow plugin delays no other.
+not busy its next event, with the buffer's text at that moment. One
+goroutine runs the handlers of a turn one after another, as most take less
+time than starting a goroutine. After a millisecond, another goroutine starts
+on the handlers that are left, so a slow plugin delays the others by about a
+millisecond.
 A plugin that falls behind hears the newest state once, never the stale
 ones in between (B57). The plugins of a turn share the parts of the scope
 that describe the buffer and its windows. A later turn applies the answers
