@@ -1594,6 +1594,30 @@ func bindingKeys(r api.Registration) string {
 // about, every open buffer (B188), b's syntax nodes (B189) and p's own
 // decorations on b (B289).
 func (e *Session) scope(p api.Module, b *buffer, t api.Text) api.Scope {
+	return e.scopeFor(p, b, e.sharedScope(b, t))
+}
+
+// scopeFor is shared, the scope any plugin reads of b, as p reads it: with
+// p's own decorations, and lookups and an About no other plugin has.
+func (e *Session) scopeFor(p api.Module, b *buffer, shared api.Scope) api.Scope {
+	s := shared
+	s.About = maps.Clone(shared.About)
+	if b.syntax != nil {
+		s.Node, s.Context, s.Free = b.syntax.Nodes()
+	}
+	// The decorations are listed now, on the loop, as a module reads its
+	// scope off it.
+	var decos []api.Decoration
+	for _, d := range e.decos[p] {
+		decos = append(decos, api.Decoration{ID: d.id, Start: d.buf.text.Mark(d.start), End: d.buf.text.Mark(d.end), Style: d.style, Sign: d.sign, Note: d.note, Layer: d.layer, Fold: d.fold, Replace: d.replace, Insert: d.insert, Cover: d.cover, Icon: d.icon, Line: d.line, Lines: d.lines, Above: d.above, Block: d.block, Image: d.image, Buffer: d.buf.id})
+	}
+	s.Decorations = func() []api.Decoration { return decos }
+	return s
+}
+
+// sharedScope returns the parts of a scope of b, with the text t, that are the
+// same for every plugin.
+func (e *Session) sharedScope(b *buffer, t api.Text) api.Scope {
 	bufs := map[int]api.Buffer{}
 	for _, o := range e.bufs {
 		bufs[o.id] = api.Buffer{Barred: e.barred(o) != nil, Path: o.file.path, Filetype: e.filetype(o), Name: o.name(), Modified: o.modified(), Kind: o.kind(), Unnumbered: !o.numbered(), Text: o.text.Snapshot()}
@@ -1657,7 +1681,6 @@ func (e *Session) scope(p api.Module, b *buffer, t api.Text) api.Scope {
 	}
 	s.Config = func(path string) (string, bool) { return configNode(cfg, path) }
 	if b.syntax != nil {
-		s.Node, s.Context, s.Free = b.syntax.Nodes()
 		regions := b.syntax.Regions()
 		s.Language = func(pos int) string { return cmp.Or(syntax.LanguageIn(regions, pos), ft) }
 		if snap, ok := t.(kernel.Snapshot); ok {
@@ -1701,15 +1724,8 @@ func (e *Session) scope(p api.Module, b *buffer, t api.Text) api.Scope {
 	if b.listed != "" {
 		s.About["explorer"] = b.listed
 	}
-	// The decorations are listed now, on the loop, as a module reads its
-	// scope off it.
-	var decos []api.Decoration
-	for _, d := range e.decos[p] {
-		decos = append(decos, api.Decoration{ID: d.id, Start: d.buf.text.Mark(d.start), End: d.buf.text.Mark(d.end), Style: d.style, Sign: d.sign, Note: d.note, Layer: d.layer, Fold: d.fold, Replace: d.replace, Insert: d.insert, Cover: d.cover, Icon: d.icon, Line: d.line, Lines: d.lines, Above: d.above, Block: d.block, Image: d.image, Buffer: d.buf.id})
-	}
-	s.Decorations = func() []api.Decoration { return decos }
-	// The windows and the selection are listed now too, for the same
-	// reason.
+	// The windows and the selection are listed now, on the loop, as a module
+	// reads its scope off it.
 	var wins []api.Window
 	for _, w := range e.windows() {
 		alt := 0
