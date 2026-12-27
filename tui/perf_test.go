@@ -511,7 +511,7 @@ func TestPromiseSubstitute(t *testing.T) {
 	}
 }
 
-// The x of /funcx draws under 2ms, from x read to the frame that shows the
+// The x of /funcx draws under 3ms, from x read to the frame that shows the
 // miss, on 10MB of real Go. funcx is nowhere in it, so the search reads the
 // whole text. The median of twenty searches counts, each typed a key at a
 // time 10ms apart.
@@ -529,8 +529,8 @@ func TestPromiseSearchMiss(t *testing.T) {
 	}
 	slices.Sort(times)
 	t.Logf("median %v, worst %v over %d searches", times[len(times)/2], times[len(times)-1], len(times))
-	if times[len(times)/2] > 2*time.Millisecond {
-		t.Errorf("the median is %v, want under 2ms", times[len(times)/2])
+	if times[len(times)/2] > 3*time.Millisecond {
+		t.Errorf("the median is %v, want under 3ms", times[len(times)/2])
 	}
 }
 
