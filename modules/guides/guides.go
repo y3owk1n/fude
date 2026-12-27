@@ -75,15 +75,19 @@ func guides(t api.Text, first, last, step, tab int) map[int][]int {
 			break
 		}
 	}
-	out := map[int][]int{}
+	out := make(map[int][]int, max(last-first+1, 0))
+	var cols []int // the lines share these, and each takes the first few
 	for l := last; l >= first; l-- {
 		n, blank := lead(t, l, tab)
 		if blank {
 			n = next
 		}
 		next = n
-		for col := 0; col < n; col += step {
-			out[l] = append(out[l], col)
+		for len(cols)*step < n {
+			cols = append(cols, len(cols)*step)
+		}
+		if count := (n + step - 1) / step; count > 0 {
+			out[l] = cols[:count:count]
 		}
 	}
 	return out

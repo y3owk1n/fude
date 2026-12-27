@@ -130,6 +130,9 @@ func (s Snapshot) LineStart(n int) int { return s.text.LineStart(n) }
 // LineOf returns the line pos is on, counting from 0.
 func (s Snapshot) LineOf(pos int) int { return s.text.LineOf(pos) }
 
+// LineEnd returns the end of the line holding pos, before its newline.
+func (s Snapshot) LineEnd(pos int) int { return s.text.LineEnd(pos) }
+
 // Listener hears every change to a buffer's text as it is made, on the
 // writing goroutine, with the text from before it. edits are sorted and
 // apply to before.

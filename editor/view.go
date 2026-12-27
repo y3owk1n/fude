@@ -108,11 +108,13 @@ func (e *Session) draw(w *window) wire.Window {
 	}
 	if h := w.buf.syntax; h != nil {
 		for _, r := range ranges {
-			v.Highlights = shownSpans(v.Highlights, h.Show(t, w, r.Start, r.End))
+			e.spans = h.Show(e.spans[:0], t, w, r.Start, r.End)
+			v.Highlights = shownSpans(v.Highlights, e.spans)
 		}
 		v.Context = pinned(w, t, top)
 		for i, start := range v.Context {
-			v.ContextHighlights = shownSpans(v.ContextHighlights, h.Show(t, contextRow{w, i}, start, vim.LineEnd(t, start)))
+			e.spans = h.Show(e.spans[:0], t, contextRow{w, i}, start, vim.LineEnd(t, start))
+			v.ContextHighlights = shownSpans(v.ContextHighlights, e.spans)
 		}
 	}
 	// A server's semantic tokens draw over the syntax's highlights (B471).

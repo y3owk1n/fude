@@ -119,6 +119,31 @@ func (r Rope) LineOf(pos int) int {
 	return line
 }
 
+// LineEnd returns the end of the line holding pos, before its newline.
+func (r Rope) LineEnd(pos int) int {
+	if pos < 0 || pos > r.Len() {
+		panic("rope: position out of range")
+	}
+	// The leaf that holds pos usually holds the end too.
+	nd, at := r.root, 0
+	for nd != nil && nd.left != nil {
+		if l := nd.left.length; pos-at < l {
+			nd = nd.left
+		} else {
+			nd, at = nd.right, at+l
+		}
+	}
+	if nd != nil {
+		if i := strings.IndexByte(nd.text[pos-at:], '\n'); i >= 0 {
+			return pos + i
+		}
+	}
+	if line := r.LineOf(pos) + 1; line < r.Lines() {
+		return r.LineStart(line) - 1
+	}
+	return r.Len()
+}
+
 // Replace returns a rope with [start, end) replaced by text.
 func (r Rope) Replace(start, end int, text string) Rope {
 	if start < 0 || end > r.Len() || start > end {

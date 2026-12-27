@@ -82,7 +82,7 @@ func TestBuffer(t *testing.T) {
 	deadline := time.After(30 * time.Second)
 	var spans []syntax.Span
 	for len(spans) == 0 {
-		spans = h.Show(src, "view", 0, src.Len())
+		spans = h.Show(nil, src, "view", 0, src.Len())
 		select {
 		case f := <-queue:
 			f()

@@ -404,8 +404,9 @@ func (c change) move(spans []Span, regions []Region, tree *ts.Tree) *ts.Tree {
 // view shows. When t has changed, or the range has moved past view's last
 // request, it asks the worker for new spans. The request holds view's range
 // and those of the other views that showed t since. Until the spans come,
-// it returns the old ones moved through the edits made since.
-func (h *Buffer) Show(t Text, view any, from, to int) []Span {
+// it returns the old ones moved through the edits made since. It appends
+// them to out.
+func (h *Buffer) Show(out []Span, t Text, view any, from, to int) []Span {
 	a := &h.asked
 	if a.text == nil || a.seq != h.seq {
 		*a = request{t, h.seq, map[any]span{}}
@@ -421,7 +422,6 @@ func (h *Buffer) Show(t Text, view any, from, to int) []Span {
 		default:
 		}
 	}
-	var out []Span
 	for _, s := range h.spans {
 		if s.Start < s.End && s.End > from && s.Start < to {
 			out = append(out, s)

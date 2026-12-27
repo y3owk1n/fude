@@ -103,7 +103,8 @@ type Session struct {
 	mirrors     map[*window]*window // by the other's window, the window that copies it
 	colour      int                 // which of six colours shows the session to others (B252)
 	root        *node
-	win         *window // the current window
+	spans       []syntax.Span // room for the spans of the window being drawn, which the next one reuses
+	win         *window       // the current window
 	vim         *vim.Machine
 	cursorsIn   *buffer            // the buffer the machine's cursors are in (N43)
 	fileMarks   map[rune]place     // the marks A to Z, each in the one buffer that holds it
