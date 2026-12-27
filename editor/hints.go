@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -107,6 +108,7 @@ func (e *Session) hinted(p api.Module, scope *api.Scope) {
 	hints := e.keyHints()
 	_, w, _ := e.area()
 	scope.Hints = func() []api.Hint { return hints }
+	scope.About = maps.Clone(scope.About)
 	scope.About["pending"] = vim.Notation(shown)
 	scope.About["area"] = strconv.Itoa(w)
 	scope.About["lines"] = strconv.Itoa(e.height)

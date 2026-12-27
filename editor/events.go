@@ -48,7 +48,7 @@ type listener struct {
 // turn applies them.
 type answers struct {
 	mu     sync.Mutex
-	got    []answer
+	got    []*answer
 	queued bool // a turn is queued
 }
 
@@ -294,14 +294,17 @@ func (ed *Editor) handOut() {
 		}
 		scope := e.scopeFor(l.p, ev.buf, shared)
 		e.hinted(l.p, &scope)
-		maps.Copy(scope.About, ev.extra)
-		go ed.hear(answer{l: l, ev: ev, t: t, seen: seen}, scope)
+		if len(ev.extra) > 0 {
+			scope.About = maps.Clone(scope.About)
+			maps.Copy(scope.About, ev.extra)
+		}
+		go ed.hear(&answer{l: l, ev: ev, t: t, seen: seen}, scope)
 	}
 }
 
 // hear runs the plugin's handler for a's event off the loop, then queues a
 // turn to apply the answer.
-func (ed *Editor) hear(a answer, scope api.Scope) {
+func (ed *Editor) hear(a *answer, scope api.Scope) {
 	p, name := a.l.p, a.ev.name
 	if a.ev.detail != "" {
 		name += " " + a.ev.detail

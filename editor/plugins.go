@@ -1597,11 +1597,11 @@ func (e *Session) scope(p api.Module, b *buffer, t api.Text) api.Scope {
 	return e.scopeFor(p, b, e.sharedScope(b, t))
 }
 
-// scopeFor is shared, the scope any plugin reads of b, as p reads it: with
-// p's own decorations, and lookups and an About no other plugin has.
+// scopeFor returns p's scope of b. It is shared with p's own decorations and
+// lookups added. Its About is still the shared one, so code that adds to it
+// clones it first.
 func (e *Session) scopeFor(p api.Module, b *buffer, shared api.Scope) api.Scope {
 	s := shared
-	s.About = maps.Clone(shared.About)
 	if b.syntax != nil {
 		s.Node, s.Context, s.Free = b.syntax.Nodes()
 	}
