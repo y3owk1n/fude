@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/pelletier/go-toml/v2"
@@ -434,6 +435,9 @@ var leaderKey = regexp.MustCompile(`(?i)<leader>`)
 // withLeader puts leader in place of <Leader> in keys, when a mapping is
 // made (B144).
 func withLeader(keys, leader string) string {
+	if !strings.Contains(keys, "<") {
+		return keys
+	}
 	return leaderKey.ReplaceAllLiteralString(keys, leader)
 }
 
@@ -467,8 +471,12 @@ func (e *Session) table(name string) (mapper, vim.Mode) {
 // configures reports whether the session's [keymap] table maps keys,
 // which then wins over a module's key (B327).
 func (e *Session) configures(table, keys string) bool {
+	mapped := e.keymap[table]
+	if len(mapped) == 0 {
+		return false
+	}
 	want := vim.Keys(withLeader(keys, e.leader))
-	for from := range e.keymap[table] {
+	for from := range mapped {
 		if slices.Equal(vim.Keys(withLeader(from, e.leader)), want) {
 			return true
 		}
@@ -594,7 +602,7 @@ func (e *Session) ownKeys() keymap {
 	}
 	add("normal", defaultMaps)
 	add("visual", map[string]string{"s": "<Plug>(jump.start)"})
-	for _, k := range e.moduleKeys() {
+	for _, k := range e.plugKeys {
 		if e.keyOn(k) {
 			add(k.table, map[string]string{k.keys: k.plug})
 		}
