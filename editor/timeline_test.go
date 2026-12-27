@@ -181,8 +181,8 @@ func TestB382TimelineLogsGo(t *testing.T) {
 	}
 	e := open(t, path)
 	editortest.Quiet(t, e)
-	if logs, err := os.ReadDir(dir); err != nil || len(logs) != 1 {
-		t.Fatalf("after the file changed, the logs are %v, %v, want only the new one", logs, err)
+	if logs, err := os.ReadDir(dir); err != nil || len(logs) != 0 {
+		t.Fatalf("after the file changed, the logs are %v, %v, want none", logs, err)
 	}
 	if feed(e, "u"); text(e) != "three" {
 		t.Errorf("undo after the file changed left %q, want nothing to undo", text(e))
