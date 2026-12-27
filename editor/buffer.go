@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -296,6 +297,7 @@ func (b *buffer) kind() string {
 // shownSpans appends the spans a grammar gave to out, as a frame carries
 // them.
 func shownSpans(out []wire.Span, in []syntax.Span) []wire.Span {
+	out = slices.Grow(out, len(in))
 	for _, s := range in {
 		out = append(out, wire.Span(s))
 	}
