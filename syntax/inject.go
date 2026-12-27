@@ -108,7 +108,7 @@ func (in *injector) spans(q *ts.Query, tree *ts.Tree, text []byte, from, to, lev
 		for _, rg := range r.ranges {
 			regions = append(regions, Region{r.lang, int(rg.StartByte), int(rg.EndByte)})
 		}
-		spans = append(spans, highlight(in.cursor, l.highlights, t, text, from, to)...)
+		spans = highlight(spans, in.cursor, l.highlights, t, text, from, to)
 	})
 	return spans, regions
 }

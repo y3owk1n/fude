@@ -193,7 +193,7 @@ type colour struct {
 func textColours(text string, base int) []colour {
 	var out []colour
 	for i := 0; i < len(text); i++ {
-		if i > 0 && isWord(text[i-1]) {
+		if c := text[i]; c != '#' && c != 'r' && c != 'h' || i > 0 && isWord(text[i-1]) {
 			continue
 		}
 		if text[i] == '#' {

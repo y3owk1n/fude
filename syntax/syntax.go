@@ -609,7 +609,7 @@ func (h *Buffer) run(filetype string, p *ts.Parser, q, inj *ts.Query, in *inject
 		var regions []Region
 		ranges := merge(r.ranges)
 		for _, rg := range ranges {
-			spans = append(spans, highlight(c, q, tree, text, rg.start, rg.end)...)
+			spans = highlight(spans, c, q, tree, text, rg.start, rg.end)
 			inner, rs := in.spans(inj, tree, text, rg.start, rg.end, injectionLevels)
 			spans, regions = append(spans, inner...), append(regions, rs...)
 		}
@@ -945,7 +945,7 @@ func Highlight(filetype, dir, text string) ([]Span, error) {
 	defer c.Close()
 	in := newInjector(dir)
 	defer in.close()
-	spans := highlight(c, q, tree, []byte(text), 0, len(text))
+	spans := highlight(nil, c, q, tree, []byte(text), 0, len(text))
 	inner, _ := in.spans(inj, tree, []byte(text), 0, len(text), injectionLevels)
 	return append(spans, inner...), nil
 }
@@ -996,7 +996,7 @@ func Query(filetype, dir, text string, queries map[string]string) ([]Span, error
 	defer in.close()
 	var out []Span
 	run := func(q *ts.Query, t *ts.Tree) {
-		out = append(out, highlight(in.cursor, q, t, src, 0, len(src))...)
+		out = highlight(out, in.cursor, q, t, src, 0, len(src))
 	}
 	q, err := compile(l.lang, filetype)
 	if err != nil {
@@ -1041,11 +1041,11 @@ func captures(c *ts.QueryCursor, q *ts.Query, tree *ts.Tree, text []byte, from, 
 	}
 }
 
-// highlight returns the captures in [from, to) in paint order, as
+// highlight appends to out the captures in [from, to) in paint order, as
 // tree-sitter's own highlighter picks them. A capture on a node inside
 // another paints after it, and of the captures on one node only the last
 // pattern's is kept.
-func highlight(c *ts.QueryCursor, q *ts.Query, tree *ts.Tree, text []byte, from, to int) []Span {
+func highlight(out []Span, c *ts.QueryCursor, q *ts.Query, tree *ts.Tree, text []byte, from, to int) []Span {
 	type capture struct {
 		Span
 		pattern uint
@@ -1064,15 +1064,15 @@ func highlight(c *ts.QueryCursor, q *ts.Query, tree *ts.Tree, text []byte, from,
 	slices.SortStableFunc(cs, func(a, b capture) int {
 		return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(b.End, a.End), cmp.Compare(a.pattern, b.pattern))
 	})
-	var spans []Span
+	out = slices.Grow(out, len(cs))
 	for i, c := range cs {
 		// Of the captures on one node, only the last pattern's counts.
 		if i+1 < len(cs) && cs[i+1].Start == c.Start && cs[i+1].End == c.End {
 			continue
 		}
-		spans = append(spans, c.Span)
+		out = append(out, c.Span)
 	}
-	return spans
+	return out
 }
 
 // point returns pos as a tree-sitter row and byte column in t.
