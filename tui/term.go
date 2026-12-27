@@ -23,10 +23,11 @@ import (
 
 // Run shows e in the terminal until the user quits.
 func Run(e fudeclient.Session) error {
-	tty, err := tcell.NewDevTty()
+	dev, err := tcell.NewDevTty()
 	if err != nil {
 		return fmt.Errorf("open terminal: %w", err)
 	}
+	tty := &sized{Tty: dev}
 	var extra atomic.Bool
 	s, err := screen(tty, &extra)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -42,6 +43,61 @@ func screen(tty tcell.Tty, extra *atomic.Bool) (tcell.Screen, error) {
 // askCursors asks a terminal which shapes of kitty's multiple cursors
 // protocol it draws. A terminal without it says nothing.
 const askCursors = "\x1b[> q"
+
+// sized is a tty that keeps the window's size until the window resizes. Each
+// frame asks for it twice, and asking the system each time cost more than
+// composing the frame.
+type sized struct {
+	tcell.Tty
+	mu   sync.Mutex
+	size tcell.WindowSize
+	kept bool          // size is the window's current size
+	stop chan struct{} // ends the wait for resizes, nil when nothing waits
+}
+
+func (t *sized) WindowSize() (tcell.WindowSize, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.kept {
+		return t.size, nil
+	}
+	size, err := t.Tty.WindowSize()
+	t.size, t.kept = size, err == nil && t.stop != nil
+	return size, err
+}
+
+// NotifyResize drops the kept size at each resize, before it sends to resized.
+func (t *sized) NotifyResize(resized chan<- bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.stop != nil {
+		close(t.stop)
+	}
+	t.stop, t.kept = nil, false
+	if resized == nil {
+		t.Tty.NotifyResize(nil)
+		return
+	}
+	heard, stop := make(chan bool, 1), make(chan struct{})
+	t.stop = stop
+	t.Tty.NotifyResize(heard)
+	go func() {
+		for {
+			select {
+			case <-heard:
+			case <-stop:
+				return
+			}
+			t.mu.Lock()
+			t.kept = false
+			t.mu.Unlock()
+			select {
+			case resized <- true:
+			default: // tcell has not taken the last one yet
+			}
+		}
+	}()
+}
 
 // ctrlHKey is Ctrl+h in the kitty keyboard protocol.
 var ctrlHKey = []byte("\x1b[104;5u")
