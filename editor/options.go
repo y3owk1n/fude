@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/clipperhouse/displaywidth"
@@ -52,7 +53,7 @@ func (e *Session) set(args string) error {
 	if name == "filetype" {
 		return e.setFiletype(value, given)
 	}
-	if _, ok := e.cfg.settings()[name]; ok {
+	if _, ok := e.cfg.setting(name); ok {
 		return e.setSetting(name, value, given)
 	}
 	if _, ok := e.declared[name]; ok {
@@ -166,35 +167,52 @@ func configNode(cfg *config, path string) (string, bool) {
 	return strings.TrimSuffix(b.String(), "\n"), true
 }
 
+// settingFields returns the index of each setting's field in config, by the
+// setting's name.
+var settingFields = sync.OnceValue(func() map[string][]int {
+	out := map[string][]int{}
+	for _, f := range reflect.VisibleFields(reflect.TypeFor[config]()) {
+		if f.Anonymous || len(f.Index) > 1 {
+			continue
+		}
+		name := f.Tag.Get("toml")
+		switch f.Type.Kind() {
+		case reflect.Bool, reflect.Uint, reflect.String:
+			out[name] = f.Index
+		case reflect.Slice:
+			if f.Type.Elem().Kind() == reflect.String {
+				out[name] = f.Index
+			}
+		case reflect.Struct:
+			if !slices.Contains([]string{"colors", "list_chars", "fill_chars", "gui"}, name) {
+				continue
+			}
+			for _, in := range reflect.VisibleFields(f.Type) {
+				out[name+"."+in.Tag.Get("toml")] = slices.Concat(f.Index, in.Index)
+			}
+		}
+	}
+	return out
+})
+
 // settings are config.toml's settings of the editor, not of a window, that
 // :set changes, by their names. They are its switches, numbers, words and
 // lists, and the colours of [colors] as colors.<role> (B39, B294).
 func (c *config) settings() map[string]reflect.Value {
 	out := map[string]reflect.Value{}
-	v := reflect.ValueOf(c).Elem()
-	for _, f := range reflect.VisibleFields(v.Type()) {
-		if f.Anonymous || len(f.Index) > 1 {
-			continue
-		}
-		switch f.Type.Kind() {
-		case reflect.Bool, reflect.Uint, reflect.String:
-		case reflect.Slice:
-			if f.Type.Elem().Kind() != reflect.String {
-				continue
-			}
-		default:
-			continue
-		}
-		out[f.Tag.Get("toml")] = v.FieldByIndex(f.Index)
-	}
-	tables := map[string]any{"colors": &c.Colors, "list_chars": &c.ListChars, "fill_chars": &c.FillChars, "gui": &c.GUI}
-	for name, table := range tables {
-		t := reflect.ValueOf(table).Elem()
-		for _, f := range reflect.VisibleFields(t.Type()) {
-			out[name+"."+f.Tag.Get("toml")] = t.FieldByIndex(f.Index)
-		}
+	for name := range settingFields() {
+		out[name], _ = c.setting(name)
 	}
 	return out
+}
+
+// setting is the setting called name, or false for none.
+func (c *config) setting(name string) (reflect.Value, bool) {
+	at, ok := settingFields()[name]
+	if !ok {
+		return reflect.Value{}, false
+	}
+	return reflect.ValueOf(c).Elem().FieldByIndex(at), true
 }
 
 // settingText is a setting's value as :set takes it, with a list's items
@@ -214,7 +232,7 @@ func settingText(v reflect.Value) string {
 // shares, so a guest may not. theme, leader and center act at once, as
 // :theme, a new leader and :center would (B39).
 func (e *Session) setSetting(name, value string, given bool) error {
-	v := e.cfg.settings()[name]
+	v, _ := e.cfg.setting(name)
 	switch {
 	case !given && name == "theme":
 		// :theme and :center change these too, so they show as they are now.
@@ -342,7 +360,7 @@ func (e *Session) declare(p api.Module, start map[string]string) {
 		}
 		delete(unknown, r.Name)
 		name := p.Name() + "." + r.Name
-		if _, taken := e.cfg.settings()[name]; taken || e.declared[name].owner != nil {
+		if _, taken := e.cfg.setting(name); taken || e.declared[name].owner != nil {
 			e.message = "the option " + name + " is taken"
 			continue
 		}
