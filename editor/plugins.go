@@ -330,7 +330,11 @@ func (e *Session) loaded(p api.Module, err error, b *buffer, t kernel.Snapshot, 
 	}
 	trace.Record(kind(p), "loaded "+p.Name(), 0)
 	e.modules = append(e.modules, p)
-	for _, r := range p.Registered() {
+	added := p.Registered()
+	for _, r := range added {
+		e.plugKeys = append(e.plugKeys, keysOf(p, r)...)
+	}
+	for _, r := range added {
 		e.register(p, r)
 	}
 	if len(p.Subscribed()) > 0 {
@@ -1401,6 +1405,7 @@ func (e *Session) drop(p api.Module) {
 		e.capture = nil
 	}
 	e.modules = slices.DeleteFunc(e.modules, func(q api.Module) bool { return q == p })
+	e.plugKeys = slices.DeleteFunc(e.plugKeys, func(k moduleKey) bool { return strings.HasPrefix(k.plug, "<Plug>("+p.Name()+".") })
 	for _, d := range e.decos[p] {
 		d.remove()
 	}
@@ -1991,17 +1996,6 @@ func keysOf(p api.Module, r api.Registration) []moduleKey {
 	return out
 }
 
-// moduleKeys are the keys every module maps (B327).
-func (e *Session) moduleKeys() []moduleKey {
-	var out []moduleKey
-	for _, p := range e.modules {
-		for _, r := range p.Registered() {
-			out = append(out, keysOf(p, r)...)
-		}
-	}
-	return out
-}
-
 // mapKey maps k, or takes it away with on false or while it is off. A key
 // the session's [keymap] table maps stays as the table has it (B327).
 func (e *Session) mapKey(k moduleKey, on bool) {
@@ -2018,7 +2012,7 @@ func (e *Session) mapKey(k moduleKey, on bool) {
 	// filetype does once the filetype's key is off (B588). A module going
 	// away maps none of its own.
 	owner, _, _ := strings.Cut(k.plug, ".")
-	for _, o := range e.moduleKeys() {
+	for _, o := range e.plugKeys {
 		if o != k && o.table == k.table && o.keys == k.keys && e.keyOn(o) && (on || !strings.HasPrefix(o.plug, owner+".")) {
 			m.Map(mode, keys, o.plug)
 			return
@@ -2042,7 +2036,7 @@ func (e *Session) keyOn(k moduleKey) bool {
 	if k.filetype != "" {
 		return k.filetype == ft
 	}
-	return !slices.ContainsFunc(e.moduleKeys(), func(o moduleKey) bool {
+	return !slices.ContainsFunc(e.plugKeys, func(o moduleKey) bool {
 		return o.filetype != "" && o.filetype == ft && o.table == k.table && o.keys == k.keys && e.holds(o)
 	})
 }
@@ -2065,7 +2059,7 @@ func (e *Session) beneath(p api.Module, r api.Registration) string {
 		if k.table != table {
 			continue
 		}
-		for _, o := range e.moduleKeys() {
+		for _, o := range e.plugKeys {
 			if o.filetype == "" && o.table == k.table && o.keys == k.keys && e.holds(o) {
 				return o.plug
 			}

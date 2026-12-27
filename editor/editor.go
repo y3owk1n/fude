@@ -42,6 +42,7 @@ type Editor struct {
 	queue    chan func()
 	queries  string              // the directory of query files that replace shipped ones
 	modules  []api.Module        // the plugins that loaded, in the order they did
+	plugKeys []moduleKey         // the keys the modules map (B327)
 	declared map[string]declared // the options modules registered, by owner.name (B377)
 	working  int                 // the plugin loads, jobs, timers and requests modules started, and the ends of programs closing a buffer stopped, that have yet to come back to the loop
 	loading  int                 // the plugin loads yet to come back to the loop, and one more while they start

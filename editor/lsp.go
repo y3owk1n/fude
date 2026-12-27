@@ -468,7 +468,7 @@ func (e *Session) syncKeys() {
 		return
 	}
 	e.lspKeys, e.boundKeys, e.keyFiletype = attached, bound, ft
-	for _, k := range e.moduleKeys() {
+	for _, k := range e.plugKeys {
 		if k.attached && attached != wasAttached || k.bound && bound != wasBound || k.filetype != "" && ft != wasFt {
 			e.mapKey(k, true)
 		}

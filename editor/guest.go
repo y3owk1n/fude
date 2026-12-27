@@ -159,7 +159,7 @@ func (e *Session) use(own Own) {
 // to, in place of the leader from. An attached key moves only while it is mapped
 // (B254, B292).
 func (e *Session) moveModuleKeys(from, to string) {
-	for _, k := range e.moduleKeys() {
+	for _, k := range e.plugKeys {
 		if !leaderKey.MatchString(k.keys) || e.configures(k.table, k.keys) || !e.keyOn(k) {
 			continue
 		}
