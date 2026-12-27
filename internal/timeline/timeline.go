@@ -28,11 +28,11 @@ import (
 // holds a node record for every timeline node as it is made, a save record
 // at every write, and a close record when the file is closed cleanly.
 type record struct {
-	Kind string           `json:"kind"`           // base, node, save or close
-	Node *kernel.Node     `json:"node,omitempty"` // for node
-	Head kernel.NodeID    `json:"head"`           // for save and close
-	Hash string           `json:"hash,omitempty"` // of the text, for base and save
-	text *kernel.Snapshot // for a save, the text the writer hashes
+	Kind string        `json:"kind"`           // base, node, save or close
+	Node *kernel.Node  `json:"node,omitempty"` // for node
+	Head kernel.NodeID `json:"head"`           // for save and close
+	Hash string        `json:"hash,omitempty"` // of the text, for base and save
+	sum  func() string // returns the hash, called by the writer
 }
 
 // Log is one buffer's log. It is the kernel's Store, so the kernel hands it
@@ -48,6 +48,7 @@ type Log struct {
 	err      error     // the first write that failed, which stops the log
 	reported bool      // Failed returned err
 	saved    record    // the last base or save record, which the next open matches
+	base     *record   // the record a new log starts with, held until the first change
 }
 
 // Cap is the size over which a clean close cuts a log, as opening the file
@@ -64,9 +65,15 @@ type Loaded struct {
 
 // Open reads the log at path for a file whose text is text. When the log's
 // last write, or its start, matches the text, it returns the timeline.
-// Otherwise it sets the log aside and starts a new one from the text.
+// Otherwise it sets the log aside and starts a new one from the text. fude
+// writes the new one at the first change, so a file that is only read gets no
+// log. The text of a file with no log is hashed only then.
 func Open(path, text string) (*Log, Loaded, error) {
 	l := newLog(path)
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		l.hold(func() string { return hash(text) })
+		return l, Loaded{}, nil
+	}
 	sum := hash(text)
 	at := time.Now()
 	loaded, ok, err := read(path, sum)
@@ -86,7 +93,7 @@ func Open(path, text string) (*Log, Loaded, error) {
 		case !errors.Is(err, fs.ErrNotExist):
 			return nil, Loaded{}, fmt.Errorf("delete timeline log %s: %w", path, err)
 		}
-		l.write(record{Kind: "base", Hash: sum})
+		l.hold(func() string { return sum })
 		return l, Loaded{}, nil
 	}
 	trace.Record("file", fmt.Sprintf("read %q, %d nodes", path, len(loaded.Nodes)), time.Since(at))
@@ -189,7 +196,7 @@ func (l *Log) Append(n kernel.Node) { l.write(record{Kind: "node", Node: &n}) }
 
 // Saved records a write of t at head.
 func (l *Log) Saved(head kernel.NodeID, t kernel.Snapshot) {
-	l.write(record{Kind: "save", Head: head, text: &t})
+	l.write(record{Kind: "save", Head: head, sum: func() string { return hashOf(t) }})
 }
 
 // newLog returns the log at path, which nothing has written yet.
@@ -199,6 +206,13 @@ func newLog(path string) *Log {
 	return l
 }
 
+// hold keeps the record a new log starts with until the first change. sum
+// returns the hash of the text.
+func (l *Log) hold(sum func() string) {
+	l.base = &record{Kind: "base", sum: sum}
+	l.saved = record{Kind: "base"}
+}
+
 // write queues r for the writer, and starts one when none runs.
 func (l *Log) write(r record) {
 	l.mu.Lock()
@@ -206,9 +220,15 @@ func (l *Log) write(r record) {
 	if l.err != nil {
 		return
 	}
+	if l.base != nil {
+		if r.Kind == "close" {
+			return
+		}
+		l.queue, l.base = append(l.queue, *l.base), nil
+	}
 	// A save's hash comes from the writer, which sets it on l.saved too.
 	if r.Kind == "base" || r.Kind == "save" {
-		l.saved, l.saved.text = r, nil
+		l.saved, l.saved.sum = r, nil
 	}
 	l.queue = append(l.queue, r)
 	if !l.writing {
@@ -228,8 +248,13 @@ func (l *Log) drain() {
 		var lines []byte
 		var err error
 		for i := range batch {
-			if r := &batch[i]; r.text != nil {
-				r.Hash, r.text = hashOf(*r.text), nil
+			if r := &batch[i]; r.sum != nil {
+				r.Hash, r.sum = r.sum(), nil
+				// Another fude may have started the log since this one opened
+				// the file.
+				if _, serr := os.Stat(l.path); r.Kind == "base" && serr == nil {
+					continue
+				}
 			}
 			line, merr := json.Marshal(batch[i])
 			err = cmp.Or(err, merr)
@@ -243,7 +268,7 @@ func (l *Log) drain() {
 			l.err = fmt.Errorf("timeline log %s: %w", l.path, err)
 		}
 		for _, r := range batch {
-			if r.Kind == "save" && l.saved.Kind == "save" && l.saved.Head == r.Head {
+			if r.Hash != "" && l.saved.Kind == r.Kind && l.saved.Head == r.Head {
 				l.saved.Hash = r.Hash
 			}
 		}
@@ -289,6 +314,9 @@ func (l *Log) wait() {
 func (l *Log) Close(t *kernel.Buffer, saves []kernel.NodeID, cut bool) {
 	head := t.Head()
 	l.end(head)
+	if l.base != nil {
+		return
+	}
 	// end waited for the writer, so nothing else reads or writes the fields now.
 	if !cut || l.err != nil || head != l.saved.Head {
 		return

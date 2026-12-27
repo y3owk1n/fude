@@ -149,7 +149,9 @@ applies or compares them.
 
 The kernel calls its store synchronously on the writing goroutine. fude's
 store appends one line to the timeline log per node and reports its own
-errors, since the edit is already applied.
+errors, since the edit is already applied. fude writes a new
+log at the file's first change, so a file that is only read gets no log. The
+text of a file with no log is hashed only then.
 
 ## The grammar as a library
 

@@ -1780,8 +1780,9 @@ Where fude departs, the line says so and cites the departure in
   closing it and left no changes to recover. The timeline that is left
   persists as B33 says.
 - B382 [2] Opening a file whose text no longer matches its timeline log
-  deletes the log and starts a new one. When fude starts, it deletes the
-  timeline logs no session has written for 30 days (N41).
+  deletes the log, and the next change starts a new one. A file that is
+  only read gets no log. When fude starts, it deletes the timeline logs no session has
+  written for 30 days (N41).
 - B383 [2] `fude storage` lists each place fude keeps files between runs,
   with its path, its size and what it holds. `fude storage clean` deletes
   what fude makes again or never reads back: the compiled plugins, the
