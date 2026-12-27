@@ -43,23 +43,26 @@ func Run(e fudeclient.Session) error {
 	e.Load()
 	var paste strings.Builder
 	pasting := false
-	var timeout <-chan time.Time
+	stale := false // what shows may have changed since the last frame
+	var timeout, tick <-chan time.Time
 	for {
 		// While a frame shows a spinner, draw again a frame later to turn it.
-		var tick <-chan time.Time
-		if c.spinning {
+		if c.spinning && tick == nil {
 			tick = time.After(spinnerFrame)
 		}
 		var ev tcell.Event
+		still := false
 		select {
 		case ev = <-s.EventQ():
 		case <-tick:
+			tick = nil
 		case <-timeout:
 			timeout = nil
 			e.Timeout()
 		case f := <-e.Queue():
 			f()
-			drain(e, func() bool { return len(s.EventQ()) > 0 })
+			still = e.Still()
+			still = drain(e, func() bool { return len(s.EventQ()) > 0 }) && still
 		}
 		switch ev := ev.(type) {
 		case *tcell.EventResize:
@@ -105,9 +108,10 @@ func Run(e fudeclient.Session) error {
 			timeout = time.After(d)
 		}
 		// A key waiting draws its own frame, which shows this too.
-		if len(s.EventQ()) > 0 {
+		if stale = stale || !still; !stale || len(s.EventQ()) > 0 {
 			continue
 		}
+		stale = false
 		c.draw()
 	}
 }
@@ -133,16 +137,20 @@ func dirty(s tcell.Screen) bool {
 
 // drain runs the work queued for the loop that is waiting now, so a burst
 // of it, such as a server's answers, draws one frame. It stops when a key
-// is waiting, which goes first.
-func drain(e fudeclient.Session, key func() bool) {
+// is waiting, which goes first. It reports whether all of it changed
+// nothing that shows.
+func drain(e fudeclient.Session, key func() bool) bool {
+	still := true
 	for !key() {
 		select {
 		case f := <-e.Queue():
 			f()
+			still = e.Still() && still
 		default:
-			return
+			return still
 		}
 	}
+	return still
 }
 
 // presence returns the colour of other sessions numbered n (B253).

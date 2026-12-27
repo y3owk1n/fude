@@ -39,6 +39,9 @@ type Session interface {
 	// until a typed key times out, Done whether the session has ended, and
 	// Suspend, once, that the user asked to suspend fude to the shell.
 	Queue() <-chan func()
+	// Still reports, once, whether the func of Queue's that ran last changed
+	// nothing the session shows, so its frame can be skipped.
+	Still() bool
 	Load()
 	Wait() (time.Duration, bool)
 	Done() bool

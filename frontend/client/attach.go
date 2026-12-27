@@ -331,6 +331,7 @@ func (a *Attached) Image(id int) ([]byte, bool) {
 }
 
 func (a *Attached) Queue() <-chan func() { return a.queue }
+func (a *Attached) Still() bool          { return false }
 func (a *Attached) Load()                {}
 func (a *Attached) Done() bool           { return a.done }
 

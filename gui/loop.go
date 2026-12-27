@@ -71,12 +71,15 @@ func (w *window) loop(cols, rows int) {
 	draw()
 	s.Load()
 	var timeout <-chan time.Time
+	stale := false // what shows may have changed since the last frame
 	for !s.Done() {
+		still := false
 		select {
 		case k := <-w.keys:
 			s.Feed(k)
 		case f := <-s.Queue():
 			f()
+			still = s.Still()
 		case text := <-w.pastes:
 			s.Paste(text)
 		case m := <-w.mice:
@@ -109,9 +112,10 @@ func (w *window) loop(cols, rows int) {
 			question = q
 			asked++
 		}
-		if len(w.keys) > 0 {
+		if stale = stale || !still; !stale || len(w.keys) > 0 {
 			continue
 		}
+		stale = false
 		draw()
 	}
 	onMain(w.close, false)

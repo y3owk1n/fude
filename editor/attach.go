@@ -129,6 +129,9 @@ func (e *Session) attached(s *Session, in *bufio.Scanner, out func(any) error, o
 				done = f.Done
 				texts, f.Texts = f.Texts, nil
 				b, err = json.Marshal(f)
+				// Of the other sessions, only one that follows s shows what
+				// making the frame changes.
+				e.still = !slices.ContainsFunc(e.sessions, func(o *Session) bool { return o.following == s })
 			})
 			// A text can be the size of a file, so this goroutine copies and
 			// encodes it off the loop, into the frame's last field.

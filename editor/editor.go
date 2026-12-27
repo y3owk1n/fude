@@ -84,6 +84,9 @@ type Editor struct {
 	setup             []func(*Session)                           // what every session's machine gets, such as keymaps
 	proposed          int                                        // the id of the newest proposal
 	listeners         map[api.Module]*listener
+	answers           answers
+	due               func()                            // turn, which open sets, as naming turn here is an initialization cycle
+	still             bool                              // the queued work that ran last changed nothing that shows
 	segments          map[api.Module]map[*buffer]string // what each plugin shows on the statusline of each buffer
 	leftSegments      map[api.Module]map[*buffer]string // what each shows on its left, after the buffer's name (B147)
 
@@ -222,7 +225,7 @@ func open(cfg config, paths []string) (*Session, error) {
 		return nil, fmt.Errorf("find the project: %w", err)
 	}
 	ed.project = wd
-	ed.setup = []func(*Session){builtins}
+	ed.setup, ed.due = []func(*Session){builtins}, ed.turn
 	// Windows names the user in USERNAME.
 	e := &Session{Editor: ed, origin: "user", name: cmp.Or(os.Getenv("USER"), os.Getenv("USERNAME")), saves: map[*buffer]*saving{}}
 	for i, p := range paths {

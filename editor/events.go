@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/y3owk1n/fude/api"
 	"github.com/y3owk1n/fude/core/kernel"
 	"github.com/y3owk1n/fude/internal/trace"
+	"github.com/y3owk1n/fude/plugin"
 )
 
 // event is something a plugin may subscribe to, about a buffer. detail is
@@ -27,20 +29,38 @@ type event struct {
 	from         *Session    // the session whose call asked for this callback or made this event, or nil
 }
 
-// listener hands one plugin the events it subscribed to, one at a time, off
-// the editor loop. An event of a name and buffer it has yet to hear replaces
-// the older one, so a plugin that falls behind hears the newest state only
-// (B57).
+// listener holds the events one plugin has yet to hear, which it hears one at
+// a time, off the editor loop. An event of a name and buffer it has yet to
+// hear replaces the older one, so a plugin that falls behind hears the newest
+// state only (B57). Only the loop touches it.
 type listener struct {
+	e        *Session // what its callbacks read as when no session asked for them
 	p        api.Module
-	mu       sync.Mutex
 	pending  []event
-	handling bool // it has handed its plugin an event whose result has yet to apply
-	wake     chan struct{}
+	handling bool // its plugin has an event whose answer has yet to apply
 	// ctx ends when the plugin unloads, which stops its jobs.
 	ctx     context.Context
 	stop    context.CancelFunc
-	streams map[uint32]*stream // by id, its stream jobs that run, which only the loop touches
+	streams map[uint32]*stream // by id, its stream jobs that run
+}
+
+// answers are what plugins made of the events they heard, until the next
+// turn applies them.
+type answers struct {
+	mu     sync.Mutex
+	got    []*answer
+	queued bool // a turn is queued
+}
+
+// answer is what l's plugin made of ev, which read t while the open buffers
+// were at the versions seen.
+type answer struct {
+	l    *listener
+	ev   event
+	t    kernel.Snapshot
+	seen map[int]kernel.Version
+	res  api.Result
+	err  error
 }
 
 // stream is a stream job that runs. It holds what ends the job and, for a
@@ -115,34 +135,26 @@ func (ed *Editor) Idle() bool {
 		}
 	}
 	for _, l := range ed.listeners {
-		l.mu.Lock()
-		busy := l.handling || len(l.pending) > 0
-		l.mu.Unlock()
-		if busy {
+		if l.handling || len(l.pending) > 0 {
 			return false
 		}
 	}
 	return true
 }
 
-// add puts ev last in what l hands its plugin, as a callback is.
+// add puts ev, such as a callback, last in what l's plugin has yet to hear.
 func (l *listener) add(ev event) { l.put(ev, nil) }
 
-// put adds ev to what l hands its plugin, and wakes l. With merge, a
-// waiting event of the same name about the same buffer is replaced by what
-// merge returns for ev and it.
+// put adds ev to what l's plugin has yet to hear, and queues a turn. With
+// merge, a waiting event of the same name about the same buffer is replaced
+// by what merge returns for ev and it.
 func (l *listener) put(ev event, merge func(ev, old event) event) {
-	l.mu.Lock()
 	if i := slices.IndexFunc(l.pending, func(o event) bool { return o.name == ev.name && o.buf == ev.buf }); merge != nil && i >= 0 {
 		l.pending[i] = merge(ev, l.pending[i])
 	} else {
 		l.pending = append(l.pending, ev)
 	}
-	l.mu.Unlock()
-	select {
-	case l.wake <- struct{}{}:
-	default: // it is already awake
-	}
+	l.e.queueTurn()
 }
 
 // changed tells every plugin subscribed to buffer.changed of edits to b,
@@ -181,100 +193,174 @@ func moved(edits []kernel.Edit, pos int) int {
 	return pos + d
 }
 
-// listen returns p's listener, starting it the first time, which hands p
-// the events it subscribed to and the callbacks it asked for.
+// listen returns p's listener, making it the first time.
 func (e *Session) listen(p api.Module) *listener {
 	if l := e.listeners[p]; l != nil {
 		return l
 	}
-	l := &listener{p: p, wake: make(chan struct{}, 1), streams: map[uint32]*stream{}}
+	l := &listener{e: e, p: p, streams: map[uint32]*stream{}}
 	l.ctx, l.stop = context.WithCancel(context.Background())
 	e.listeners[p] = l
-	// on runs f on the editor loop and waits for it, or reports false once
-	// the plugin is unloaded.
-	on := func(f func()) bool {
-		ran := make(chan struct{})
-		select {
-		case e.queue <- func() { f(); close(ran) }:
-		case <-l.ctx.Done():
-			return false
+	return l
+}
+
+// queueTurn queues a turn, unless one is queued already.
+func (ed *Editor) queueTurn() {
+	ed.answers.mu.Lock()
+	queued := ed.answers.queued
+	ed.answers.queued = true
+	ed.answers.mu.Unlock()
+	if queued {
+		return
+	}
+	select {
+	case ed.queue <- ed.due:
+	default:
+		// Only the loop empties the queue, so it must not wait here for room.
+		go func() { ed.queue <- ed.due }()
+	}
+}
+
+// turn applies the answers that came since the last turn. When none did, it
+// hands each plugin that is free its next event. One turn serves every
+// plugin, so the loop does not wake for each plugin that hears of a key.
+func (ed *Editor) turn() {
+	ed.answers.mu.Lock()
+	got := ed.answers.got
+	ed.answers.got, ed.answers.queued = nil, false
+	ed.answers.mu.Unlock()
+	ed.still = true
+	if len(got) == 0 {
+		ed.handOut()
+		return
+	}
+	for _, a := range got {
+		// An unloaded plugin's answer is dropped.
+		if a.l.handling = false; ed.listeners[a.l.p] != a.l {
+			continue
 		}
-		select {
-		case <-ran:
-			return true
-		case <-l.ctx.Done():
+		e := a.l.asker(a.ev)
+		if a.err == nil && a.ev.save == nil && e.same(a.l.p, a.res) {
+			e.notice()
+			continue
+		}
+		ed.still = false
+		e.handled(a.l.p, a.ev, a.err, a.t, a.seen, a.res)
+	}
+	// The next events wait for a turn of their own, so a key typed by then
+	// calls a plugin that is not in the middle of one.
+	for _, l := range ed.listeners {
+		if len(l.pending) > 0 {
+			ed.queueTurn()
+			return
+		}
+	}
+}
+
+// handOut hands each plugin that is free its next event, with the text and
+// all else it reads as they are now. The plugins
+// share the parts of the scope that are the same for all of them.
+func (ed *Editor) handOut() {
+	type about struct {
+		e *Session
+		b *buffer
+	}
+	scopes := map[about]api.Scope{}
+	var seen map[int]kernel.Version
+	for _, l := range ed.listeners {
+		if l.handling {
+			continue
+		}
+		// Drop what is about a buffer closed since, but that it closed
+		// (B331).
+		for len(l.pending) > 0 && !slices.Contains(ed.bufs, l.pending[0].buf) && l.pending[0].name != "buffer.closed" {
+			l.pending = l.pending[1:]
+		}
+		if len(l.pending) == 0 {
+			continue
+		}
+		ev := l.pending[0]
+		l.pending, l.handling = l.pending[1:], true
+		// A callback reads as the session that asked for it (B247).
+		e := l.asker(ev)
+		t := ev.buf.text.Snapshot()
+		shared, ok := scopes[about{e, ev.buf}]
+		if !ok {
+			shared = e.sharedScope(ev.buf, t)
+			scopes[about{e, ev.buf}] = shared
+		}
+		if seen == nil {
+			seen = e.versions()
+		}
+		scope := e.scopeFor(l.p, ev.buf, shared)
+		e.hinted(l.p, &scope)
+		if len(ev.extra) > 0 {
+			scope.About = maps.Clone(scope.About)
+			maps.Copy(scope.About, ev.extra)
+		}
+		go ed.hear(&answer{l: l, ev: ev, t: t, seen: seen}, scope)
+	}
+}
+
+// hear runs the plugin's handler for a's event off the loop, then queues a
+// turn to apply the answer.
+func (ed *Editor) hear(a *answer, scope api.Scope) {
+	p, name := a.l.p, a.ev.name
+	if a.ev.detail != "" {
+		name += " " + a.ev.detail
+	}
+	if a.ev.name == "buffer.changed" {
+		name += fmt.Sprintf(" %d %d", a.ev.start, a.ev.end)
+	}
+	at := time.Now()
+	if a.ev.name == "" {
+		a.res, a.err = p.Callback(context.Background(), a.ev.id, scope)
+		trace.Since(kind(p), fmt.Sprintf("%s ran callback #%d", p.Name(), a.ev.id), at, a.err)
+	} else {
+		a.res, a.err = p.Event(context.Background(), name, scope)
+		trace.Since(kind(p), p.Name()+" heard "+name, at, a.err)
+	}
+	scope.Done()
+	ed.answers.mu.Lock()
+	ed.answers.got = append(ed.answers.got, a)
+	ed.answers.mu.Unlock()
+	ed.queueTurn()
+}
+
+// Still reports, once, whether the work Queue gave last changed nothing a
+// frontend shows, so its frame can be skipped.
+func (ed *Editor) Still() bool {
+	still := ed.still
+	ed.still = false
+	return still
+}
+
+// same reports whether res, an answer of p's, would change nothing. A module
+// that hears each move of the cursor usually answers with the guides or pins
+// the window already has.
+func (e *Session) same(p api.Module, res api.Result) bool {
+	// What a plugin wrote shows in the buffers open on it (B587).
+	if _, ok := p.(*plugin.Plugin); ok {
+		return false
+	}
+	for _, s := range e.sessions {
+		for _, w := range s.windows() {
+			if starts, ok := res.Pins[w.id]; ok && (w.pins.buf != w.buf || !slices.Equal(starts, w.pins.starts)) {
+				return false
+			}
+			if lines, ok := res.Guides[w.id]; ok && (w.guides.buf != w.buf || !maps.EqualFunc(lines, w.guides.lines, slices.Equal)) {
+				return false
+			}
+		}
+	}
+	res.Pins, res.Guides = nil, nil
+	for id, s := range res.SessionLeft {
+		if on, err := e.buffer(id); err != nil || e.ownLeft[p][on] != s {
 			return false
 		}
 	}
-	go func() {
-		for {
-			select {
-			case <-l.wake:
-			case <-l.ctx.Done():
-				return
-			}
-			for {
-				// The loop hands over the next event and its text when the
-				// plugin is free to hear it, so both are the newest.
-				var ev event
-				var t kernel.Snapshot
-				var scope api.Scope
-				var seen map[int]kernel.Version
-				more := false
-				if !on(func() {
-					l.mu.Lock()
-					defer l.mu.Unlock()
-					// Drop what is about a buffer closed since, but that it
-					// closed (B331).
-					for len(l.pending) > 0 && !slices.Contains(e.bufs, l.pending[0].buf) && l.pending[0].name != "buffer.closed" {
-						l.pending = l.pending[1:]
-					}
-					l.handling = len(l.pending) > 0
-					if more = l.handling; more {
-						ev, l.pending = l.pending[0], l.pending[1:]
-						t = ev.buf.text.Snapshot()
-						// A callback reads as the session that asked for it (B247).
-						scope = e.asker(ev).scope(p, ev.buf, t)
-						e.asker(ev).hinted(p, &scope)
-						maps.Copy(scope.About, ev.extra)
-						seen = e.versions()
-					}
-				}) {
-					return
-				}
-				if !more {
-					break
-				}
-				name := ev.name
-				if ev.detail != "" {
-					name += " " + ev.detail
-				}
-				if ev.name == "buffer.changed" {
-					name += fmt.Sprintf(" %d %d", ev.start, ev.end)
-				}
-				at := time.Now()
-				var res api.Result
-				var err error
-				if ev.name == "" {
-					res, err = p.Callback(context.Background(), ev.id, scope)
-					trace.Since(kind(p), fmt.Sprintf("%s ran callback #%d", p.Name(), ev.id), at, err)
-				} else {
-					res, err = p.Event(context.Background(), name, scope)
-					trace.Since(kind(p), p.Name()+" heard "+name, at, err)
-				}
-				scope.Done()
-				if !on(func() {
-					e.asker(ev).handled(p, ev, err, t, seen, res)
-					l.mu.Lock()
-					l.handling = false
-					l.mu.Unlock()
-				}) {
-					return
-				}
-			}
-		}
-	}()
-	return l
+	res.SessionLeft = nil
+	return reflect.ValueOf(res).IsZero()
 }
 
 // versions is the version of each open buffer's text, by id.
@@ -287,12 +373,12 @@ func (e *Session) versions() map[int]kernel.Version {
 }
 
 // asker is the session that asked for the callback ev, while it is still
-// here, or else e (B247).
-func (e *Session) asker(ev event) *Session {
-	if ev.from != nil && slices.Contains(e.sessions, ev.from) {
+// here, or else the one l began in (B247).
+func (l *listener) asker(ev event) *Session {
+	if ev.from != nil && slices.Contains(l.e.sessions, ev.from) {
 		return ev.from
 	}
-	return e
+	return l.e
 }
 
 // handled does what p asked for when it heard ev at t, with the other

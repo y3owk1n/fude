@@ -730,14 +730,23 @@ selection and the theme with what the modules last heard. It emits
 `macro.recorded`, `selection.changed` and `theme.changed` for what
 changed (B346).
 
-Each plugin that subscribes has its own goroutine and its own list of
-events to hear, and emitting only adds to that list, so it never blocks.
-An event of a name and buffer already on the list replaces the one there.
-The goroutine takes the next event on the editor loop, with the buffer's
-text at that moment, so a plugin that falls behind hears the newest state
-once, never the stale ones in between (B57). What the handler asks for
-applies only if the text has not changed since, and when it has, the
-event about the newer text follows.
+Each plugin that subscribes has its own list of events to hear, and
+emitting only adds to that list, so it never blocks. An event of a name
+and buffer already on the list replaces the one there. The editor loop
+runs a turn for all the plugins at once. A turn hands every plugin that is
+not busy its next event, with the buffer's text at that moment. Each
+handler runs on a goroutine of its own, so a slow plugin delays no other.
+A plugin that falls behind hears the newest state once, never the stale
+ones in between (B57). The plugins of a turn share the parts of the scope
+that describe the buffer and its windows. A later turn applies the answers
+that came. Answers and new events never share a turn, so a key typed
+between the two does not call a plugin that is handling an event. What a
+handler asks for applies only if the text has not changed since. When the
+text has changed, the event about the newer text follows.
+
+Many modules hear each move of the cursor, and most answer with what the
+window already shows. `Still` tells the frontend that the last queued work
+changed nothing that shows, and the frontend then draws no frame for it.
 
 ## Decorations
 
@@ -1401,9 +1410,8 @@ after its decorations, so its edits move them. A call that traps or runs
 past its budget leaves no edit and no decoration (B53), and starts no
 timer and no job.
 
-Timers and jobs come back through the plugin's listener, the goroutine
-that hands it events, so one call into it runs at a time. The editor
-counts the plugin loads, jobs, timers and requests under way, and each
+Timers and jobs come back through the plugin's listener, as events do, so
+the plugin handles one at a time. The editor counts the plugin loads, jobs, timers and requests under way, and each
 listener knows whether it holds an event, so `Session.Idle` says when
 none is left. A test waits for it before it checks that something did
 not happen. A timer's
@@ -2195,8 +2203,10 @@ session for the connection with `Attach`, and the connection then carries
 a stream each way. The client sends `keys`, `paste`, `size` and `focus`
 notices, the keys as a list in key notation. One goroutine per connection
 makes a frame on the loop after each notice, and every 50ms to catch other
-sessions' edits, new parses and servers' answers. It sends the frame as a
-`frame` notice when it differs from the last one sent. Each frame counts
+sessions' edits, new parses and servers' answers. Making the
+frame changes what another session shows only when that session follows the
+client's, so the other frontends draw no frame for it. The goroutine sends the frame as a `frame` notice when it differs from the last one
+sent. Each frame counts
 the notices fude has handled, so a frame follows every notice and the
 client knows which of its keys it shows. Because one goroutine sends,
 each frame's edits arrive in order. Closing the connection makes the

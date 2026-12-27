@@ -169,12 +169,15 @@ func serve(s client.Session, l net.Listener, token string) error {
 	s.SetSize(80, 24)
 	s.Load()
 	var timeout <-chan time.Time
+	stale := false // what shows may have changed since the last frame
 	for !s.Done() {
+		still := false
 		select {
 		case k := <-keys:
 			s.Feed(k)
 		case f := <-s.Queue():
 			f()
+			still = s.Still()
 		case text := <-pastes:
 			s.Paste(text)
 		case size := <-sizes:
@@ -197,9 +200,10 @@ func serve(s client.Session, l net.Listener, token string) error {
 		} else if timeout == nil {
 			timeout = time.After(d)
 		}
-		if len(keys) > 0 {
+		if stale = stale || !still; !stale || len(keys) > 0 {
 			continue
 		}
+		stale = false
 		draw(false)
 	}
 	draw(true)
