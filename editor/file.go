@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
+	"unsafe"
 
 	"github.com/y3owk1n/fude/core/kernel"
 	"github.com/y3owk1n/fude/internal/fsys"
@@ -66,19 +66,11 @@ func read(path string) (file, string, error) {
 	return f, text, nil
 }
 
-// slurp reads the file at path into a string without copying it.
+// slurp reads the file at path into a string without copying it. Nothing
+// else holds the bytes, so they never change.
 func slurp(path string) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	var b strings.Builder
-	if fi, err := f.Stat(); err == nil {
-		b.Grow(int(fi.Size()))
-	}
-	_, err = io.Copy(&b, f)
-	return b.String(), err
+	b, err := os.ReadFile(path)
+	return unsafe.String(unsafe.SliceData(b), len(b)), err
 }
 
 // write stores t at the file's path through a temp file and a rename, so a
