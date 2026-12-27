@@ -27,7 +27,9 @@ import (
 // 0. A Text that also has AppendSlice, which is Slice into a buffer the
 // caller reuses, lets a search read it without garbage. One with
 // Chunks(start, end int) iter.Seq[string], which yields its text in the
-// pieces it holds, lets a walk of a long line read it without a copy.
+// pieces it holds, lets a walk of a long line read it without a copy. One
+// with LineEnd(pos int) int, which returns the end of the line holding pos
+// before its newline, lets a motion find it without a scan of its own.
 type Text interface {
 	Len() int
 	Slice(start, end int) string

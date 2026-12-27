@@ -1445,6 +1445,9 @@ func LineStart(t Text, pos int) int {
 
 // LineEnd returns the end of the line holding pos, before its newline.
 func LineEnd(t Text, pos int) int {
+	if l, ok := t.(interface{ LineEnd(pos int) int }); ok {
+		return l.LineEnd(pos)
+	}
 	n := t.Len()
 	hi := min(pos+chunk, n)
 	if i := strings.IndexByte(t.Slice(pos, hi), '\n'); i >= 0 {
