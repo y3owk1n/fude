@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.7](https://github.com/y3owk1n/fude/compare/v0.4.6...v0.4.7) (2027-01-01)
+
+
+### Features
+
+* **gui:** an app icon ([#23](https://github.com/y3owk1n/fude/issues/23)) ([45e7281](https://github.com/y3owk1n/fude/commit/45e728112afc1e431b9c1efbe48941b840dd82d4))
+
+
+### Performance Improvements
+
+* **core:** make less garbage for each key and frame ([#26](https://github.com/y3owk1n/fude/issues/26)) ([02708da](https://github.com/y3owk1n/fude/commit/02708dabd49844c27990ccac69338a3250911b04))
+* **editor:** draw fewer frames when plugins hear of a key ([#29](https://github.com/y3owk1n/fude/issues/29)) ([39d6b3d](https://github.com/y3owk1n/fude/commit/39d6b3d2c69ef915f08e83ffa509ed86588f355c))
+* **editor:** start a timeline log at the first change ([#27](https://github.com/y3owk1n/fude/issues/27)) ([f3960d0](https://github.com/y3owk1n/fude/commit/f3960d013931408c8eea50080f25305a2f1b4853))
+* **editor:** start and open files with less work ([#28](https://github.com/y3owk1n/fude/issues/28)) ([1db0f17](https://github.com/y3owk1n/fude/commit/1db0f17e2bc8c68ae61a8c4802949d02331f4452))
+* **syntax:** do less work for each key ([#30](https://github.com/y3owk1n/fude/issues/30)) ([944a8d4](https://github.com/y3owk1n/fude/commit/944a8d43769ad8becdae1d05568db237bce743e5))
+* **tui:** keep the window size until a resize ([#25](https://github.com/y3owk1n/fude/issues/25)) ([470da38](https://github.com/y3owk1n/fude/commit/470da389ab1356841736103c7c180ec32839c990))
+
 ## [0.4.6](https://github.com/y3owk1n/fude/compare/v0.4.5...v0.4.6) (2026-12-18)
 
 
