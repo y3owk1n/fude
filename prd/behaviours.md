@@ -846,6 +846,10 @@ Where fude departs, the line says so and cites the departure in
   where those motions go from the cursor. `:marks` lists them all.
 - B621 [2] `` ]` `` and `` [` `` go to the next and previous of the marks a to
   z, and `]'` and `['` to the next and previous line with one.
+- B631 [2] `g<C-g>` says the cursor's line, word and byte and how many the
+  text has, and the character too when some are more than a byte. In
+  visual mode it says how much of each is selected, and keeps the
+  selection, as in Neovim.
 - B21 [2] `/` and `?` search forward and back, and `n` and `N` repeat.
   A search that reaches an end of the text goes on from the other, unless
   `wrap_scan` is off (B484). Matches highlight in every window while

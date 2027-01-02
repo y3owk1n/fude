@@ -471,6 +471,13 @@ were made, across branches, as `g+` goes forward.
 "|abc" "xxu$xg-" "|c"
 ```
 
+## g<C-g>
+
+Says where the cursor is: its line, word and byte and how many there are,
+such as `line 2 of 9, word 7 of 40, byte 31 of 212`. In a text whose
+characters are not all one byte it gives the character too. In visual
+mode it counts the selection.
+
 ## g8
 
 Shows the bytes of the character under the cursor in hex, such as

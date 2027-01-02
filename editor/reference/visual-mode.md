@@ -282,6 +282,13 @@ next and on, as `g<C-a>` adds.
 "|9\n9\n9" "VGg<C-x>" "|8\n7\n6"
 ```
 
+## g<C-g>
+
+Says how much of the text is selected, in lines, words and bytes, such as
+`2 of 9 lines, 12 of 40 words, 61 of 212 bytes selected`, and keeps the
+selection. In a text whose characters are not all one byte it counts
+characters too. A block counts only what is inside it.
+
 ## g?
 
 Rot13-encodes the selection. Each ASCII letter goes 13 places along the

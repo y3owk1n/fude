@@ -347,6 +347,7 @@ var visuals = map[string]visualKey{
 	"<C-x>":  {"subtracts n from the first number on each selected line", incrementSelection},
 	"g<C-a>": {"adds n, 2n, 3n and on to the first number on each selected line", incrementSelection},
 	"g<C-x>": {"subtracts n, 2n, 3n and on from the first number on each selected line", incrementSelection},
+	"g<C-g>": {"counts the selected lines, words and bytes", countSelection},
 	"*":      {"searches forward for the selected text", searchSelection},
 	"#":      {"searches back for the selected text", searchSelection},
 	"J":      {"joins the selected lines, with spaces", joinSelection},
