@@ -795,6 +795,9 @@ Searches forward for the pattern typed between `/` and `<CR>`, n times.
 - With `ignore_case` it ignores case, and with `smart_case` too a
   capital letter makes it match case.
 - While it is typed, with `inc_search`, the window shows where it goes.
+- With the cursor on a match, the status line says which one it is and
+  how many there are, such as `3/12`, until `<C-l>`. It counts in files of
+  up to 512 KB.
 - It is exclusive, and a jump, so `d/x<CR>` deletes up to the match.
 
 An offset may follow a second `/`:

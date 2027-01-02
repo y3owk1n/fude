@@ -880,6 +880,10 @@ Where fude departs, the line says so and cites the departure in
   `nohlsearch`. The match a search being typed goes to is still lit apart
   with `inc_search`. Turning it on again lights the last search's
   matches, unless `<C-l>` or `:noh` hid them. It is on unless set off.
+- B629 [2] With the cursor on a match of the last search, the status line
+  says which match it is and how many the buffer has, such as `3/12`,
+  until `<C-l>` or `:noh`. A buffer over 512 KB shows none, since counting
+  its matches would delay the next key.
 - B22 [2] `:s/pat/rep/flags` substitutes with the pattern syntax of B21 and
   Vim's replacement forms (N1). `&` repeats the last substitute with its
   flags, and `g&` repeats it on every line with the last search's pattern.

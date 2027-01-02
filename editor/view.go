@@ -130,6 +130,9 @@ func (e *Session) draw(w *window) wire.Window {
 		}
 	}
 	if v.Current {
+		if s := e.searchCount(w, t); s != "" {
+			v.Segments = append(v.Segments, s)
+		}
 		v.Tasks = e.runningTasks()
 		v.Sharing = e.sharing()
 		if e.following != nil {

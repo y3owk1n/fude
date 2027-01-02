@@ -200,6 +200,21 @@ func TestB21MatchesInEveryWindow(t *testing.T) {
 	}
 }
 
+// B629
+func TestB629SearchCount(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f")
+	change(t, path, "ab ab\nx ab\n")
+	e := open(t, path)
+	for _, c := range []struct {
+		keys string
+		want []string
+	}{{"/ab<CR>", []string{"2/3"}}, {"n", []string{"3/3"}}, {"x", nil}, {"gg0", []string{"1/2"}}, {"<C-l>", nil}} {
+		if feed(e, c.keys); !slices.Equal(e.Windows()[0].Segments, c.want) {
+			t.Errorf("after %s the status line has %q, want %q", c.keys, e.Windows()[0].Segments, c.want)
+		}
+	}
+}
+
 // B485
 func TestB485HLSearch(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "f")
