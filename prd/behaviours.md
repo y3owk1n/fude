@@ -2647,6 +2647,15 @@ Where fude departs, the line says so and cites the departure in
   under a rule that parameter's documentation and the function's. It asks
   again after each key while it shows, and goes when the server has none
   for the cursor or insert mode ends. `<C-s>` shows it or hides it.
+- B624 [5] As a word is typed, the menu keeps the items whose
+  `filterText`, or label, has the word's characters in order. Items that
+  start with the word come first, then the order is the server's
+  `sortText`. The item a server marks `preselect` is the first one
+  selected. An item's `labelDetails` show dim after its label, the
+  description cut at 40 characters. An item that replaces less or more
+  text than the word keeps its own range, and an item two servers give
+  with the same details shows once. The request says which character asked
+  for it.
 - B206 [5] Completion lists, beside a language server's items, the entries
   of the directory a path before the cursor names when it holds a `/`,
   relative to the file's directory, and the words of the open buffers that

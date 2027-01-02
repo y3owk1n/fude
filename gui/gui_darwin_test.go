@@ -1066,7 +1066,7 @@ func TestB560LongDocumentationScrolls(t *testing.T) {
 	t.Setenv("FUDE_GUI_FAKE_LSP", "1")
 	editortest.Config(t, fmt.Sprintf("lsp.fake.command = [%q, \"-test.run=^TestFakeServer$\"]\n[filetype.go]\nlsp = [\"fake\"]\n", os.Args[0]))
 	path := filepath.Join(t.TempDir(), "a.go")
-	editortest.Change(t, path, "one\n")
+	editortest.Change(t, path, "al\n")
 	e := editortest.Start(t, path)
 	e.Use(lspmod.New())
 	e.Use(completion.New())

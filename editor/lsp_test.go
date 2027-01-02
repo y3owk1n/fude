@@ -345,9 +345,22 @@ func TestFakeServer(t *testing.T) {
 			}
 			reply(m.ID, edits)
 		case "textDocument/completion":
-			apricot, banana := map[string]any{"label": "apricot"}, map[string]any{"label": "banana"}
+			apricot, banana := map[string]any{"label": "apricot"}, map[string]any{"label": "banana", "filterText": "apbanana"}
 			if slices.Contains(offers, "import") {
 				banana["additionalTextEdits"] = []any{map[string]any{"range": span(0, 0, 0), "newText": "import banana\n"}}
+			}
+			if slices.Contains(offers, "names") {
+				// Each replaces the line to the cursor, and all but the last
+				// match what is typed.
+				p := m.Params.Position
+				item := func(label, sort, from string) map[string]any {
+					edit := map[string]any{"range": span(p.Line, 0, p.Character), "newText": label}
+					return map[string]any{"label": label, "sortText": sort, "textEdit": edit, "labelDetails": map[string]any{"description": from}}
+				}
+				picked := item("--colour", "3", "b")
+				picked["preselect"] = true
+				reply(m.ID, []any{item("--my-colour", "0", ""), item("--colour", "2", "a"), picked, item("--cold", "1", ""), item("--warm", "0", "")})
+				break
 			}
 			reply(m.ID, map[string]any{"items": []any{map[string]any{"label": "apple", "detail": "fruit", "documentation": "red fruit"}, apricot, banana}})
 		case "completionItem/resolve":
@@ -477,7 +490,7 @@ func TestFakeServer(t *testing.T) {
 				"tokens":     {"semanticTokensProvider": map[string]any{"full": true, "legend": map[string]any{"tokenTypes": []string{"variable", "function"}, "tokenModifiers": []string{}}}},
 			}
 			caps := map[string]any{
-				"positionEncoding": os.Getenv("FUDE_FAKE_ENCODING"), "textDocumentSync": json.RawMessage(cmp.Or(os.Getenv("FUDE_FAKE_SYNC"), "2")), "documentFormattingProvider": true, "completionProvider": map[string]any{"triggerCharacters": []string{"."}, "resolveProvider": true},
+				"positionEncoding": os.Getenv("FUDE_FAKE_ENCODING"), "textDocumentSync": json.RawMessage(cmp.Or(os.Getenv("FUDE_FAKE_SYNC"), "2")), "documentFormattingProvider": true, "completionProvider": map[string]any{"triggerCharacters": []string{".", "<"}, "resolveProvider": true},
 				"definitionProvider": true, "typeDefinitionProvider": true, "implementationProvider": true, "referencesProvider": true, "renameProvider": true,
 				"codeActionProvider": true, "colorProvider": true, "signatureHelpProvider": map[string]any{"triggerCharacters": []string{"("}, "retriggerCharacters": []string{","}}, "documentSymbolProvider": true, "workspaceSymbolProvider": true, "inlayHintProvider": true, "hoverProvider": true,
 				"declarationProvider": true, "documentHighlightProvider": true, "codeLensProvider": map[string]any{"resolveProvider": true},
@@ -944,7 +957,7 @@ func TestB537Capabilities(t *testing.T) {
 	_, log := withServers(t, path, `[lsp.fake.capabilities]
 textDocument = { completion = { editsNearCursor = true }, codeLens = false }
 experimental = { serverStatus = true }`, "fake")
-	heard(t, log, `"snippetSupport":true},"editsNearCursor":true}`, 1)
+	heard(t, log, `"contextSupport":true,"editsNearCursor":true}`, 1)
 	heard(t, log, `"experimental":{"serverStatus":true}`, 1)
 	// codeLens is gone from textDocument, between codeAction and
 	// colorProvider.
@@ -1295,6 +1308,24 @@ func TestB64Completion(t *testing.T) {
 			t.Errorf("u after %s left %q, want the insert undone", c[0], text(e))
 		}
 	}
+}
+
+// B624
+func TestB624CompletionItems(t *testing.T) {
+	t.Setenv("FUDE_FAKE_OFFER", "names")
+	e, log := withServer(t, "--co\n", "utf-8", "autocomplete = true")
+	heard(t, log, `"method":"textDocument/didOpen"`, 1)
+	feed(e, "A<C-x><C-o>")
+	settle(t, e, func() bool { _, shown := e.Menu(); return shown })
+	if f, _ := e.Menu(); f.Text != "--cold\n--colour  a\n--colour  b\n--my-colour" {
+		t.Errorf("the menu is %q, want what starts with --co by the server's order, then what has its letters", f.Text)
+	}
+	if f, _ := e.Menu(); text(e) != "--colour" || f.Selected != 2 {
+		t.Errorf("the text is %q with item %d, want the one the server picks in place of --co", text(e), f.Selected)
+	}
+	// A character the server names asks as one, and < is a character too.
+	feed(e, "<Esc>o<lt>")
+	heard(t, log, `"context":{"triggerCharacter":"\u003c","triggerKind":2}`, 1)
 }
 
 // B67

@@ -12,6 +12,7 @@ import (
 	"github.com/y3owk1n/fude/api"
 	"github.com/y3owk1n/fude/core/kernel"
 	"github.com/y3owk1n/fude/frontend/wire"
+	"github.com/y3owk1n/fude/internal/fuzzy"
 	"github.com/y3owk1n/fude/protocol/lsp"
 	"github.com/y3owk1n/fude/vim"
 )
@@ -207,8 +208,8 @@ func (e *Session) complete(keys string) {
 		return
 	}
 	uri := lsp.URI(b.file.path)
-	w.servers = ask(b.servers, "textDocument/completion", func(_ *server, enc string) any {
-		return map[string]any{"textDocument": map[string]any{"uri": uri}, "position": lsp.Point(t, c, enc)}
+	w.servers = ask(b.servers, "textDocument/completion", func(s *server, enc string) any {
+		return map[string]any{"textDocument": map[string]any{"uri": uri}, "position": lsp.Point(t, c, enc), "context": trigger(s, t, c, keys)}
 	}, func(rs []reply) {
 		ft := e.filetype(b)
 		for _, r := range rs {
@@ -223,14 +224,51 @@ func (e *Session) complete(keys string) {
 			}
 			for _, raw := range got {
 				it := readItem(raw, ft)
-				it.raw, it.from = raw, r.s
+				it.raw, it.from, it.start = raw, r.s, start
+				if it.at != nil {
+					if at := lsp.Offset(t, it.at.Start, r.s.client.Encoding()); at <= c {
+						it.start = at
+					}
+				}
 				w.items["lsp"] = append(w.items["lsp"], it)
 			}
 		}
+		w.items["lsp"] = ranked(w.items["lsp"], t, c)
 		w.servers = false
 		e.fill(w)
 	})
 	e.fill(w)
+}
+
+// trigger tells s what asked for the completion at c of t, a character s
+// names or else keys or a word being typed.
+func trigger(s *server, t kernel.Snapshot, c int, keys string) map[string]any {
+	if p, ok := completionOptions(s); ok && keys == "" && c > 0 {
+		if ch := t.Slice(c-1, c); slices.Contains(p.TriggerCharacters, ch) {
+			return map[string]any{"triggerKind": 2, "triggerCharacter": ch}
+		}
+	}
+	return map[string]any{"triggerKind": 1}
+}
+
+// ranked returns the items whose letters the text each replaces before c of
+// t has in order, those that start with it first, in the order their
+// servers give (B624).
+func ranked(in []item, t kernel.Snapshot, c int) []item {
+	starts := map[bool][]item{}
+	for _, it := range in {
+		typed, by := fuzzy.Lower(t.Slice(it.start, c)), it.filter
+		if typed == "" || fuzzy.Positions(typed, by) != nil {
+			does := strings.HasPrefix(fuzzy.Lower(by), typed)
+			starts[does] = append(starts[does], it)
+		}
+	}
+	for _, its := range starts {
+		slices.SortStableFunc(its, func(a, b item) int {
+			return strings.Compare(cmp.Or(a.sort, a.label), cmp.Or(b.sort, b.label))
+		})
+	}
+	return append(starts[true], starts[false]...)
 }
 
 // fill shows w's menu once every source has answered, unless a newer
@@ -244,15 +282,20 @@ func (e *Session) fill(w *waiting) {
 }
 
 // offer shows the menu of items, by source, that replace the text from
-// start to the cursor in t, in the order of sources and without a second
-// item of the same text. An answer about text since changed is dropped.
-// It puts the first item in the text, or the last for keys that search
-// back. For autocomplete, with no keys, it only shows them, and says
-// nothing when there are none.
+// start to the cursor in t, or a server's from its own start, in the order
+// of sources and without a second item of the same text, unless servers
+// say how the two differ. An answer about text since changed is dropped.
+// It puts the first item in the text, or the one a server picks, or the
+// last for keys that search back. For autocomplete, with no keys, it only
+// shows them, and says nothing when there are none.
 func (e *Session) offer(keys string, t kernel.Snapshot, start int, sources []string, items map[string][]item) {
 	b, cur := e.win.buf, e.Cursor()
 	if e.vim.Mode() != vim.Insert || b.text.Snapshot().Version() != t.Version() || cur < start {
 		return
+	}
+	first, from := 0, start
+	for _, it := range items["lsp"] {
+		start = min(start, it.start)
 	}
 	m := &menu{asked: map[int]bool{}, on: b, t: t, typed: t.Slice(start, cur)}
 	seen := map[string]bool{}
@@ -264,14 +307,40 @@ func (e *Session) offer(keys string, t kernel.Snapshot, start int, sources []str
 			if it.snippet {
 				it.text, stops = lsp.ExpandSnippet(it.text, indent, unit, vars)
 			}
-			if seen[it.text] || it.text == m.typed {
+			if source != "lsp" {
+				it.start = from
+			}
+			// The items all replace the text from start, so one that starts
+			// later begins with what is between.
+			before := t.Slice(start, it.start)
+			it.text = before + it.text
+			for i := range stops {
+				stops[i].Start, stops[i].End = stops[i].Start+len(before), stops[i].End+len(before)
+			}
+			same := it.text
+			if it.note != "" {
+				same += "\n" + it.label + it.note
+			}
+			if seen[same] || it.text == m.typed && !it.edits {
 				continue
 			}
-			seen[it.text] = true
-			label, shown := it.label, wire.Item{Label: it.label, Kind: it.kind}
-			if source != "lsp" {
+			seen[it.text], seen[same] = true, true
+			if it.picked && first == 0 {
+				first = len(m.items)
+			}
+			// A longer note, such as a generic function's type, would take a
+			// second row.
+			note := it.note
+			if r := []rune(note); len(r) > noteWidth {
+				note = string(r[:noteWidth-1]) + "…"
+			}
+			label, shown := it.label, wire.Item{Label: it.label, Detail: note, Kind: it.kind}
+			switch {
+			case source != "lsp":
 				label += "  [" + source + "]"
 				shown.Detail, shown.Kind = source, cmp.Or(it.kind, source)
+			case note != "":
+				label += "  " + note
 			}
 			m.items, m.labels, m.docs, m.shown = append(m.items, it.text), append(m.labels, label), append(m.docs, it.doc), append(m.shown, shown)
 			m.raws, m.from, m.stops = append(m.raws, it.raw), append(m.from, it.from), append(m.stops, stops)
@@ -294,7 +363,7 @@ func (e *Session) offer(keys string, t kernel.Snapshot, start int, sources []str
 	case "<C-p>", "<C-x><C-p>", "<C-x><C-l>":
 		e.choose(len(m.items) - 1)
 	default:
-		e.choose(0)
+		e.choose(first)
 	}
 }
 
@@ -337,9 +406,20 @@ type item struct {
 	label, text, doc string
 	kind             string // what it is, as wire.Item names it
 	snippet          bool   // text is a snippet's body (B207)
-	raw              json.RawMessage
-	from             *server
+
+	// What only a server says (B624).
+	note         string     // dim after the label, such as the module it is from
+	filter, sort string     // what it matches by, and sorts by, its label when empty
+	at           *lsp.Range // the text it replaces, nil for the word typed
+	start        int        // where that text starts
+	picked       bool       // the server would pick it
+	edits        bool       // it makes edits elsewhere too
+	raw          json.RawMessage
+	from         *server
 }
+
+// noteWidth is the most characters of an item's note the menu shows.
+const noteWidth = 40
 
 // kinds name the kinds of completion item a server sends by number, as
 // wire.Item names them.
@@ -359,8 +439,19 @@ func readItem(raw json.RawMessage, filetype string) item {
 		Format        int             `json:"insertTextFormat"`
 		Kind          int             `json:"kind"`
 		Documentation json.RawMessage `json:"documentation"`
-		TextEdit      struct {
-			NewText string `json:"newText"`
+		FilterText    string          `json:"filterText"`
+		SortText      string          `json:"sortText"`
+		Preselect     bool            `json:"preselect"`
+		Tags          []int           `json:"tags"`
+		Edits         []textEdit      `json:"additionalTextEdits"`
+		LabelDetails  struct {
+			Detail      string `json:"detail"`
+			Description string `json:"description"`
+		} `json:"labelDetails"`
+		TextEdit struct {
+			NewText string     `json:"newText"`
+			Range   *lsp.Range `json:"range"`
+			Insert  *lsp.Range `json:"insert"`
 		} `json:"textEdit"`
 	}
 	json.Unmarshal(raw, &it)
@@ -368,8 +459,17 @@ func readItem(raw json.RawMessage, filetype string) item {
 	if it.Detail != "" {
 		doc = "```" + filetype + "\n" + it.Detail + "\n```\n" + doc
 	}
-	// Format 2 is a snippet.
-	return item{label: it.Label, text: cmp.Or(it.TextEdit.NewText, it.InsertText, it.Label), doc: strings.TrimSpace(doc), snippet: it.Format == 2, kind: kinds[it.Kind]}
+	note := it.LabelDetails.Description
+	// Tag 1 is a deprecated name, the only tag there is.
+	if slices.Contains(it.Tags, 1) {
+		note = strings.TrimSpace(note + " deprecated")
+	}
+	return item{
+		label: it.Label + it.LabelDetails.Detail, text: cmp.Or(it.TextEdit.NewText, it.InsertText, it.Label), doc: strings.TrimSpace(doc),
+		// Format 2 is a snippet.
+		snippet: it.Format == 2, kind: kinds[it.Kind], note: note, filter: cmp.Or(it.FilterText, it.Label), sort: it.SortText,
+		at: cmp.Or(it.TextEdit.Insert, it.TextEdit.Range), picked: it.Preselect, edits: len(it.Edits) > 0,
+	}
 }
 
 // showMenu shows the menu's labels at the cursor, the item in the text
@@ -462,7 +562,7 @@ func (e *Session) editElsewhere(m *menu) bool {
 // character a Completer names in its keys, as / for paths, or one a server
 // names as a trigger, while autocomplete is on (B67, B206, B336).
 func (e *Session) autocomplete(k vim.Key) {
-	if !e.cfg.Autocomplete || e.vim.Mode() != vim.Insert || utf8.RuneCountInString(string(k)) != 1 || k == "<" {
+	if !e.cfg.Autocomplete || e.vim.Mode() != vim.Insert || utf8.RuneCountInString(string(k)) != 1 {
 		return
 	}
 	server := slices.ContainsFunc(e.win.buf.servers, func(s *server) bool {
