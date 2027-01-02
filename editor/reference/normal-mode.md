@@ -214,8 +214,9 @@ Runs a window command, the key after `<C-w>`.
 - Modules add more, such as the window module's keys that resize.
 - A count before `<C-w>` reaches the command, which the keys that resize
   read as a size.
-- In a float, a `<C-w>` key closes the float, except `<C-w>w`, `<C-w>W`
-  and `<C-w>p`, which move to another window and leave it open.
+- In a float, a `<C-w>` key closes the float, except `<C-w>w`, `<C-w>W`,
+  `<C-w>p`, `<C-w>t` and `<C-w>b`, which move to another window and leave
+  it open.
 
 ## <C-x>
 
@@ -1046,7 +1047,8 @@ the same.
 ## <C-w>h
 
 Moves to the window left of the current one, on the cursor's row. It does
-nothing when there is none.
+nothing when there is none. `<C-w><Left>` is the same, as the other arrows
+are for `<C-w>j`, `<C-w>k` and `<C-w>l`.
 
 ## <C-w>j
 
@@ -1106,6 +1108,16 @@ a count it moves to window n, as `<C-w>w` does.
 Moves to the window that was current before this one, a float too. When
 that window has closed, the message says "no previous window".
 `<C-w><C-p>` is the same.
+
+## <C-w>t
+
+Moves to the first window of the layout, at the top left. `<C-w><C-t>` is
+the same.
+
+## <C-w>b
+
+Moves to the last window of the layout, at the bottom right. `<C-w><C-b>`
+is the same.
 
 ## <C-w>x
 

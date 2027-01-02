@@ -1328,7 +1328,8 @@ Where fude departs, the line says so and cites the departure in
 - B420 [2] `<C-w>w` and `<C-w>W` move to the next and previous window,
   going round, and with a count n to window n, or the last. `<C-w>p` moves
   to the window current before, and says "no previous window" once that
-  has closed. Windows count from the top left, and the floats after them,
+  has closed. `<C-w>t` and `<C-w>b` move to the first and last window of
+  the layout. Windows count from the top left, and the floats after them,
   the newest first, as in Neovim. These keys move in and out of a float
   and leave it open, where any other `<C-w>` key in a float closes it.
 - B421 [2] `<C-w>x` exchanges the window with the next in its split, or
