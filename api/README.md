@@ -93,7 +93,8 @@ Its other four methods do nothing here. `Event` and `Callback` return an empty `
 - `lsp.detached` when a server leaves a buffer.
 - `lsp.changed` when a server starts, is ready, stops, fails or is disabled or enabled.
 - `lsp.refresh` for each buffer of a server that asks to be asked again, with what for, such as `codeLens`.
-- `lsp.notified` and `lsp.requested` for a server's notification or request fude does not handle, with `server`, `method`, `params` and a request's `request` id in `About`, which `Result.Answers` answers.
+- `lsp.notified` and `lsp.requested` for a server's notification or request fude does not handle, with `server`, `encoding`, `method`, `params` and a request's `request` id in `About`, which `Result.Answers` answers.
+- `lsp.message` for a message a server shows the user, a question it asks or a page or file it shows, with `About` as `lsp.requested` has it.
 - `search.changed` with the pattern.
 - `macro.recorded` with its register.
 - `selection.changed` with the selection's start and end, or nothing once it ends.

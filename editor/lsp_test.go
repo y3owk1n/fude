@@ -65,6 +65,9 @@ import (
 // With refresh it asks for three things to be asked again at once. With
 // import, banana adds an import at the top, and apricot once resolved. With
 // related, a diagnostic says where another is and that its text is unused.
+// With say, it shows two messages, the second meant for a log, and with
+// question it asks one with two answers. With page it asks fude to show a
+// web page, and with file the third byte of the document's second line.
 // With ask, it asks fude fake/ask when a document opens, and with note it
 // sends fude fake/note.
 // A whole text a change sends becomes the document's.
@@ -348,10 +351,23 @@ func TestFakeServer(t *testing.T) {
 			if slices.Contains(offers, "ask") {
 				send(map[string]any{"id": "ask-1", "method": "fake/ask", "params": map[string]any{}})
 			}
+			if slices.Contains(offers, "say") {
+				send(map[string]any{"method": "window/showMessage", "params": map[string]any{"type": 1, "message": "no module"}})
+				send(map[string]any{"method": "window/showMessage", "params": map[string]any{"type": 4, "message": "for the log"}})
+			}
 			if slices.Contains(offers, "refresh") {
 				for _, what := range []string{"inlayHint", "codeLens", "semanticTokens"} {
 					send(map[string]any{"id": "refresh-" + what, "method": "workspace/" + what + "/refresh"})
 				}
+			}
+			if slices.Contains(offers, "page") {
+				send(map[string]any{"id": "page-1", "method": "window/showDocument", "params": map[string]any{"uri": "https://x.y/page", "external": true}})
+			}
+			if slices.Contains(offers, "file") {
+				send(map[string]any{"id": "file-1", "method": "window/showDocument", "params": map[string]any{"uri": m.Params.TextDocument.URI, "selection": span(1, 2, 3)}})
+			}
+			if slices.Contains(offers, "question") {
+				send(map[string]any{"id": "question-1", "method": "window/showMessageRequest", "params": map[string]any{"type": 3, "message": "load it?", "actions": []any{map[string]any{"title": "yes"}, map[string]any{"title": "no"}}}})
 			}
 			if slices.Contains(offers, "note") {
 				send(map[string]any{"method": "fake/note", "params": map[string]any{"n": 1}})
@@ -1343,6 +1359,47 @@ func TestB615RelatedAndUnused(t *testing.T) {
 	}
 	feed(e, "Gfagf")
 	settle(t, e, func() bool { return !floated(e) && e.Cursor() == 0 })
+}
+
+// B616
+func TestB616ServerMessages(t *testing.T) {
+	t.Setenv("FUDE_FAKE_OFFER", "say")
+	e, _ := withServer(t, "x\n", "utf-8")
+	settle(t, e, func() bool { return e.Message() == "fake: no module" })
+	editortest.Quiet(t, e)
+	if e.Message() != "fake: no module" {
+		t.Errorf("a message for the log showed as %q", e.Message())
+	}
+
+	t.Setenv("FUDE_FAKE_OFFER", "question")
+	e, log := withServer(t, "x\n", "utf-8")
+	settle(t, e, func() bool { return e.Message() == "fake: load it? (:lsp answer)" })
+	// A question left without an answer stays.
+	for _, keys := range []string{"<Esc><Esc>", "no<CR>"} {
+		feed(e, ":lsp answer<CR>")
+		settle(t, e, func() bool { _, ok := e.Menu(); return ok })
+		feed(e, keys)
+	}
+	settle(t, e, func() bool {
+		b, _ := os.ReadFile(log)
+		return strings.Contains(string(b), `"result":{"title":"no"}`)
+	})
+	if feed(e, ":lsp answer<CR>"); e.Message() != "no language server asks anything" {
+		t.Errorf("with no question left, :lsp answer said %q", e.Message())
+	}
+}
+
+// B623
+func TestB623ShowDocument(t *testing.T) {
+	got := editortest.FakeProgram(t, "open", "xdg-open", "rundll32")
+	t.Setenv("FUDE_FAKE_OFFER", "page")
+	e, log := withServer(t, "x\n", "utf-8")
+	settle(t, e, func() bool { b, _ := os.ReadFile(got); return strings.Contains(string(b), "https://x.y/page") })
+	heard(t, log, `"result":{"success":true}`, 1)
+
+	t.Setenv("FUDE_FAKE_OFFER", "file")
+	e, _ = withServer(t, "one\ntwo\n", "utf-8")
+	settle(t, e, func() bool { return e.Cursor() == 6 })
 }
 
 // B65

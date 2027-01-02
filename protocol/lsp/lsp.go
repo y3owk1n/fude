@@ -197,7 +197,7 @@ func URI(path string) string {
 // names no path.
 func Path(uri string) (string, bool) {
 	u, err := url.Parse(uri)
-	if err != nil || u.Path == "" {
+	if err != nil || u.Scheme != "file" || u.Path == "" {
 		return "", false
 	}
 	p := u.Path

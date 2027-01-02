@@ -715,6 +715,7 @@ or scrolls the window, `mode.changed`, `syntax.updated` when a parse lands,
 `lsp.refresh` with what a server asks to be asked for again, such as
 `codeLens` for `workspace/codeLens/refresh` (B463), `lsp.notified` and
 `lsp.requested` with a server's message fude does not handle (B532),
+`lsp.message` with one for the user (B616),
 `editor.started` when fude starts with no file (B319), `config.reloaded`
 after `:config reload` and `option.set` with the name `:set` set (B331), `keys.pending`
 when the command being typed changes (B326), `editor.quitting`

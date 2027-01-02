@@ -405,6 +405,10 @@ func (e *Session) notified(s *server, method string, params json.RawMessage) {
 		}
 		return
 	}
+	if method == "window/showMessage" {
+		e.told(s, "lsp.message", method, params, "")
+		return
+	}
 	if method != "textDocument/publishDiagnostics" {
 		e.told(s, "lsp.notified", method, params, "")
 		return
@@ -425,14 +429,15 @@ func (e *Session) notified(s *server, method string, params json.RawMessage) {
 }
 
 // told tells the modules subscribed to name, lsp.notified or lsp.requested,
-// of a message s sent that fude does not act on itself, with the id an
-// answer to a request names, and returns how many it told (B532).
+// of a message s sent that fude does not act on itself, or lsp.message of
+// one for the user (B616), with the id an answer to a request names, and
+// returns how many it told (B532).
 func (e *Session) told(s *server, name, method string, params json.RawMessage, id string) int {
 	b := e.win.buf
 	if len(s.bufs) > 0 {
 		b = s.bufs[0]
 	}
-	extra := api.Context{"server": s.name, "method": method, "params": string(params)}
+	extra := api.Context{"server": s.name, "encoding": s.client.Encoding(), "method": method, "params": string(params)}
 	if id != "" {
 		extra["request"] = id
 	}
@@ -644,8 +649,11 @@ func (e *Session) served(s *server, method string, params json.RawMessage) any {
 		// A module that hears the request answers it, and with none
 		// listening the answer is empty (B532).
 		e.asked++
-		id := strconv.Itoa(e.asked)
-		if e.told(s, "lsp.requested", method, params, id) > 0 {
+		id, name := strconv.Itoa(e.asked), "lsp.requested"
+		if method == "window/showMessageRequest" || method == "window/showDocument" {
+			name = "lsp.message"
+		}
+		if e.told(s, name, method, params, id) > 0 {
 			e.waiting[id] = s.client.Later()
 		}
 		return nil
