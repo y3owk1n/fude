@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode/utf8"
 	"unsafe"
 
 	"github.com/y3owk1n/fude/core/kernel"
+	"github.com/y3owk1n/fude/internal/encoding"
 	"github.com/y3owk1n/fude/internal/fsys"
 )
 
@@ -23,7 +23,8 @@ type file struct {
 	crlf     bool // every line ended in \r\n
 	eol      bool // the text ended in a newline
 	isNew    bool
-	readonly bool // not valid UTF-8
+	readonly bool // in no encoding fude reads
+	encoding encoding.Encoding
 	image    bool // a PNG, JPEG or GIF, whose text is a line naming it (B304)
 
 	// The file's modification time and size when fude last read or wrote it.
@@ -45,7 +46,14 @@ func read(path string) (file, string, error) {
 		return f, "", fmt.Errorf("open %s: %w", path, err)
 	}
 	f.note()
-	if !utf8.ValidString(text) {
+	f, text = f.decode(text)
+	return f, text, nil
+}
+
+// decode returns the text a file's bytes hold, and f with their format.
+func (f file) decode(text string) (file, string) {
+	var ok bool
+	if text, f.encoding, ok = encoding.Decode(text); !ok {
 		f.readonly = true
 		// An image file reads as a line that names it, and shows the image
 		// below (B304).
@@ -53,7 +61,7 @@ func read(path string) (file, string, error) {
 			f.image = true
 			text = fmt.Sprintf("%s, %d by %d pixels", strings.ToUpper(format), cfg.Width, cfg.Height)
 		}
-		return f, text, nil
+		return f, text
 	}
 	if n := strings.Count(text, "\n"); n > 0 && strings.Count(text, "\r\n") == n {
 		f.crlf = true
@@ -63,7 +71,7 @@ func read(path string) (file, string, error) {
 		f.eol = strings.HasSuffix(text, "\n")
 		text = strings.TrimSuffix(text, "\n")
 	}
-	return f, text, nil
+	return f, text
 }
 
 // slurp reads the file at path into a string without copying it. Nothing
@@ -75,6 +83,7 @@ func slurp(path string) (string, error) {
 
 // write stores t at the file's path through a temp file and a rename, so a
 // failed write leaves the old file unchanged. It returns the bytes written.
+// The text goes in the encoding the file came in (B626).
 func (f *file) write(t kernel.Snapshot) (int, error) {
 	path := f.path
 	if p, err := filepath.EvalSymlinks(path); err == nil {
@@ -93,8 +102,11 @@ func (f *file) write(t kernel.Snapshot) (int, error) {
 	}
 	defer os.Remove(tmp.Name())
 	// It writes a chunk at a time, since the whole text would be a copy of
-	// the file.
-	const chunk = 1 << 20
+	// the file. In another encoding than UTF-8 it is one chunk.
+	chunk := 1 << 20
+	if f.encoding != encoding.UTF8 {
+		chunk = max(t.Len(), 1)
+	}
 	n, buf := 0, make([]byte, 0, chunk+1)
 	for at := 0; ; at += chunk {
 		end := min(at+chunk, t.Len())
@@ -105,6 +117,14 @@ func (f *file) write(t kernel.Snapshot) (int, error) {
 		out := buf
 		if f.crlf {
 			out = bytes.ReplaceAll(buf, []byte("\n"), []byte("\r\n"))
+		}
+		if f.encoding != encoding.UTF8 {
+			s, err := f.encoding.Encode(string(out))
+			if err != nil {
+				tmp.Close()
+				return 0, fmt.Errorf("write %s: %w", f.path, err)
+			}
+			out = []byte(s)
 		}
 		var w int
 		w, err = tmp.Write(out)

@@ -93,7 +93,7 @@ func TestB3KeepsLineEndings(t *testing.T) {
 // B4
 func TestB4InvalidUTF8IsReadOnly(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bin")
-	if err := os.WriteFile(path, []byte("a\xffb"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("a\x00\xffb"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	e := open(t, path)
@@ -101,15 +101,46 @@ func TestB4InvalidUTF8IsReadOnly(t *testing.T) {
 		t.Fatalf("open message %q does not say read-only", e.Message())
 	}
 	feed(e, "ix<Esc>:w<CR>")
-	if text(e) != "a\xffb" || disk(t, path) != "a\xffb" {
+	if text(e) != "a\x00\xffb" || disk(t, path) != "a\x00\xffb" {
 		t.Fatal("read-only file changed")
+	}
+}
+
+// B626
+func TestB626Encodings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f")
+	// Each file reads as its text, and a write gives it back in its own
+	// encoding.
+	for _, c := range [][3]string{
+		{"caf\xe9\n", "café", "!caf\xe9\n"},
+		{"\xef\xbb\xbfé\r\n", "é", "\xef\xbb\xbf!é\r\n"},
+		{"\xff\xfea\x00\x3d\xd8\x00\xde\n\x00", "a😀", "\xff\xfe!\x00a\x00\x3d\xd8\x00\xde\n\x00"},
+		{"\xfe\xff\x00a\x00\n", "a", "\xfe\xff\x00!\x00a\x00\n"},
+	} {
+		change(t, path, c[0])
+		e := open(t, path)
+		if text(e) != c[1] {
+			t.Errorf("%q reads as %q, want %q", c[0], text(e), c[1])
+		}
+		if feed(e, "i!<Esc>:w<CR>"); disk(t, path) != c[2] {
+			t.Errorf("%q was written as %q, want %q", c[0], disk(t, path), c[2])
+		}
+	}
+	// A character the encoding lacks asks before the file becomes UTF-8.
+	change(t, path, "caf\xe9\n")
+	e := open(t, path)
+	if feed(e, "i→<Esc>:w<CR>n"); disk(t, path) != "caf\xe9\n" {
+		t.Errorf("n wrote %q", disk(t, path))
+	}
+	if feed(e, ":w<CR>y"); disk(t, path) != "→café\n" {
+		t.Errorf("y wrote %q, want UTF-8", disk(t, path))
 	}
 }
 
 // B302
 func TestB302ReadOnlyTakesNoTyping(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bin")
-	if err := os.WriteFile(path, []byte("alpha beta\xff\nalways\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("alpha beta\x00\xff\nalways\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	e := open(t, path)

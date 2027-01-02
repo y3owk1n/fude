@@ -18,8 +18,16 @@ Where fude departs, the line says so and cites the departure in
   error with the path. A write into a folder that does not exist says so.
 - B3 [1] fude keeps the file's line endings and final newline as it found
   them.
-- B4 [1] A file that is not valid UTF-8 opens read-only with a message saying
-  so, unless it is an image (B304).
+- B4 [1] A file in no encoding B626 names, such as a binary file, opens
+  read-only with a message saying so, unless it is an image (B304).
+- B626 [1] fude reads and writes UTF-8 with a byte order mark and without,
+  and UTF-16 that starts with one, in either byte order. It reads any
+  other text as Latin-1. It names an encoding other than plain UTF-8 when
+  the file opens, and a write keeps the encoding. When Latin-1 does not have a character
+  typed, the write asks whether to write UTF-8. A file with a NUL byte
+  outside UTF-16, or with both whole UTF-8 characters and bytes that are
+  not UTF-8, is in none of these. Git's signs, its staging and blame
+  compare the file in its own encoding.
 - B5 [1] `:q` on a modified buffer refuses and names the buffer. `:q!` quits.
 - B80 [1] `fude a b` opens both as buffers. `fude a:N` opens a at line N
   and `fude a:N:M` at byte M of it, unless a file has that whole name.

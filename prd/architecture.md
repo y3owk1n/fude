@@ -337,9 +337,10 @@ frame it draws shows both.
 
 ## Text and positions
 
-The rope holds UTF-8 bytes. A position is a byte offset. Each rope node
-caches its byte count, newline count and UTF-16 code unit count, so line,
-column and LSP position conversions are O(log n).
+The rope holds UTF-8 bytes. `internal/encoding` turns a file in another
+encoding into them and back (B626). A position is a byte offset. Each
+rope node caches its byte count, newline count and UTF-16 code unit
+count, so line, column and LSP position conversions are O(log n).
 
 Grapheme clusters and display width are computed where they are needed,
 around the cursor and on the visible lines. They are never stored.

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/y3owk1n/fude/core/kernel"
+	"github.com/y3owk1n/fude/internal/encoding"
 	"github.com/y3owk1n/fude/internal/trace"
 	"github.com/y3owk1n/fude/protocol/lsp"
 )
@@ -283,6 +284,15 @@ func (e *Session) writeOut(b *buffer, then func()) {
 	s, at := b.text.Snapshot(), time.Now()
 	n, err := b.file.write(s)
 	trace.Since("file", fmt.Sprintf("wrote %q, %d bytes", b.file.path, n), at, err)
+	if errors.Is(err, encoding.ErrLacks) {
+		e.confirm(err.Error()+", write it in UTF-8?", func(yes bool) {
+			if yes {
+				b.file.encoding = encoding.UTF8
+				e.writeOut(b, then)
+			}
+		})
+		return
+	}
 	if err != nil {
 		e.message = err.Error()
 		return
