@@ -2659,6 +2659,8 @@ Where fude departs, the line says so and cites the departure in
 - B613 [5] Accepting a completion also makes the edits it needs elsewhere,
   such as the import of what it names, resolved from the server when the item
   came without them. They are part of the insert's undo step.
+- B614 [5] fude tells a server every feature and answer it handles, so a
+  server that keeps back what its client does not name offers it all.
 - B615 [5] A diagnostic in full shows the places its server names with it,
   and `<C-w>d` again moves into the float. Text a server tags as unused is
   dim, and text it tags as deprecated is struck out.

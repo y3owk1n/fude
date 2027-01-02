@@ -944,11 +944,11 @@ func TestB537Capabilities(t *testing.T) {
 	_, log := withServers(t, path, `[lsp.fake.capabilities]
 textDocument = { completion = { editsNearCursor = true }, codeLens = false }
 experimental = { serverStatus = true }`, "fake")
-	heard(t, log, `"completion":{"completionItem":{"snippetSupport":true},"editsNearCursor":true}`, 1)
+	heard(t, log, `"snippetSupport":true},"editsNearCursor":true}`, 1)
 	heard(t, log, `"experimental":{"serverStatus":true}`, 1)
-	// codeLens is gone from textDocument, between callHierarchy and
-	// completion.
-	heard(t, log, `"callHierarchy":{},"completion"`, 1)
+	// codeLens is gone from textDocument, between codeAction and
+	// colorProvider.
+	heard(t, log, `"properties":["edit","command"]}},"colorProvider"`, 1)
 }
 
 // B538
@@ -1352,6 +1352,12 @@ func TestB613CompletionImports(t *testing.T) {
 			t.Errorf("u after %s left %q, want it undone in one step", c[0], text(e))
 		}
 	}
+}
+
+// B614, for the code actions some servers keep back
+func TestB614Capabilities(t *testing.T) {
+	_, log := withServer(t, "x\n", "utf-8")
+	heard(t, log, `"codeActionLiteralSupport"`, 1)
 }
 
 // B615
