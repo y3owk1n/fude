@@ -1119,6 +1119,10 @@ func init() {
 			})
 			return nil
 		}},
+		"g<C-g>": {"counts the lines, words and bytes, and says which the cursor is on", func(m *Machine, x normalCall) error {
+			m.msg = place(x.t, x.c)
+			return nil
+		}},
 		"g8": {"shows the bytes of the character under the cursor", func(m *Machine, x normalCall) error {
 			m.msg = describe(x.t, x.c, x.end, func(r rune) string { return fmt.Sprintf("% x", string(r)) })
 			return nil

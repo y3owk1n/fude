@@ -1429,3 +1429,18 @@ func TestB609HostGoal(t *testing.T) {
 
 // B630
 func TestB630Uniq(t *testing.T) { cases(t) }
+
+// B631
+func TestB631Counts(t *testing.T) {
+	for _, c := range [][3]string{
+		{"one two\n|é x", "g<C-g>", "line 2 of 2, word 3 of 4, character 9 of 11, byte 9 of 12"},
+		{"one two\n|x", "g<C-g>", "line 2 of 2, word 3 of 3, byte 9 of 9"},
+		{"a |bc d\nef", "vjg<C-g>", "2 of 2 lines, 3 of 4 words, 7 of 9 bytes selected"},
+		{"|ab c\nde f", "<C-v>jg<C-g>", "2 of 2 lines, 2 of 4 words, 2 of 9 bytes selected"},
+		{"|a\n\nb", "Vjg<C-g>", "2 of 3 lines, 1 of 2 words, 3 of 4 bytes selected"},
+	} {
+		if _, _, m := run(t, c[0], c[1]); m.Message() != c[2] {
+			t.Errorf("%s on %q said %q, want %q", c[1], c[0], m.Message(), c[2])
+		}
+	}
+}
