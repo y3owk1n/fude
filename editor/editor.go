@@ -657,11 +657,10 @@ func (e *Session) feed(k vim.Key) {
 	// A modifier places the window its command opens by the next key.
 	e.placing = ""
 	e.pointing = nil
-	// Hover enters a float the last key closed only while the next key
-	// runs, so the float closed before this key is freed.
-	if c := e.closed; c != nil {
-		e.closed = nil
-		e.forget(c.buf)
+	// Hover enters a float a key closed only while the next command is typed
+	// and runs, so the float closed before that is freed.
+	if e.vim.Idle() || e.vim.Mode() != vim.Normal {
+		e.freeClosed()
 	}
 	if e.vim.Mode() == vim.Cmdline && k == "<CR>" {
 		at, line := time.Now(), e.vim.Line()
@@ -1416,6 +1415,14 @@ type cursorMenu struct {
 	docSpans []wire.Span
 }
 
+// freeClosed lets go of the float hover could still have entered.
+func (e *Session) freeClosed() {
+	if c := e.closed; c != nil {
+		e.closed = nil
+		e.forget(c.buf)
+	}
+}
+
 // key closes the menu and the float at the cursor, which any key does. It
 // keeps that float, so that hover again moves the focus into it.
 func (f *cursorMenu) key(e *Session, _ vim.Key) bool {
@@ -1423,6 +1430,7 @@ func (f *cursorMenu) key(e *Session, _ vim.Key) bool {
 	if w := e.floatAt(atCursor); w != nil && w != e.win {
 		// Hover enters the float it opened at the cursor, not the mouse's.
 		if w.at == nil {
+			e.freeClosed()
 			e.closed = w
 		}
 		e.closeFloat(w)

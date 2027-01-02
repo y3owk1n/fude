@@ -184,6 +184,8 @@ func LookOf(t Theme) Look {
 		// A diagnostic's note after its line, in its colour on a tint of it.
 		"diagnostic.error.note": on(fg(t.Error), Mix(t.Error, t.Bg, 0.85)), "diagnostic.warn.note": on(fg(t.Warn), Mix(t.Warn, t.Bg, 0.85)),
 		"diagnostic.info.note": on(fg(t.Info), Mix(t.Info, t.Bg, 0.85)), "diagnostic.hint.note": on(fg(t.Hint), Mix(t.Hint, t.Bg, 0.85)),
+		// Text nothing uses, and a deprecated name (B615).
+		"diagnostic.unnecessary": fg(t.Faint), "diagnostic.deprecated": {Fg: None, Bg: None, Strike: true},
 		"menu.selected": on(base, t.Raised), "inlay": on(fg(t.Muted), t.Surface),
 		// The references to the symbol under the cursor (B461), and a row of
 		// code lenses above their line (B462).

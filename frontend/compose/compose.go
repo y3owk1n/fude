@@ -734,6 +734,10 @@ func Styles(out []look.Style, spans []wire.Span, ranges []wire.Range, lk look.Lo
 				continue
 			}
 			for i := off + s.Start - top; i < off+s.End-top; i++ {
+				if style.Fg == look.None && style.Bg == look.None && style.Strike {
+					out[i].Strike = true // over the text's own style
+					continue
+				}
 				out[i] = style
 			}
 		}

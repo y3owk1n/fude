@@ -132,7 +132,7 @@ func (m *Module) Registered() []api.Registration {
 		{Kind: api.Plug, Name: "prev_diagnostic", Keys: "[d", Help: "goes to the diagnostic before", ID: prevDiag},
 		{Kind: api.Plug, Name: "first_diagnostic", Keys: "[D", Help: "goes to the first diagnostic", ID: firstDiag},
 		{Kind: api.Plug, Name: "last_diagnostic", Keys: "]D", Help: "goes to the last diagnostic", ID: lastDiag},
-		{Kind: api.Plug, Name: "diagnostics", Keys: "<C-w>d", Help: "shows the diagnostics on the cursor's line in full", ID: showDiag},
+		{Kind: api.Plug, Name: "diagnostics", Keys: "<C-w>d", Help: "shows the diagnostics on the cursor's line in full", ID: showDiag, Enters: true},
 		{Kind: api.Plug, Name: "actions", Keys: "gra", Help: "lists the language server's actions for the cursor's place", ID: codeActions, Attached: true, Visual: true},
 		{Kind: api.Source, Name: "diagnostics", Help: "the diagnostics of every open buffer, the current buffer's first", ID: diagnosticsSrc},
 		{Kind: api.Command, Name: "lsp", Help: "opens the panel of language servers, or acts on the file's servers or a named one: restart, stop, disable or enable", ID: lspCmd, Complete: true},
