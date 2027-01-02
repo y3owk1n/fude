@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.4.8](https://github.com/y3owk1n/fude/compare/v0.4.7...v0.4.8) (2027-01-02)
+
+
+### Features
+
+* **api:** keep the timeline when a file changes outside fude ([#64](https://github.com/y3owk1n/fude/issues/64)) ([dc3849a](https://github.com/y3owk1n/fude/commit/dc3849ae4705fa4b2a015934daad0e0ed3ba377c))
+* **api:** list the history of some lines with :timeline ([#66](https://github.com/y3owk1n/fude/issues/66)) ([76845b3](https://github.com/y3owk1n/fude/commit/76845b3e4d310a60303decd47ff6d237673f0d86))
+* **buffers:** show the first and last buffer by command ([#54](https://github.com/y3owk1n/fude/issues/54)) ([3ef1167](https://github.com/y3owk1n/fude/commit/3ef116761a8038d159a52dc17f58ce36f42f930e))
+* **completion:** add the import a completion needs ([#41](https://github.com/y3owk1n/fude/issues/41)) ([e5f66a9](https://github.com/y3owk1n/fude/commit/e5f66a91c071a0242013825d65b41482c1bcb06b))
+* **core:** find deleted text with :pick deleted ([#67](https://github.com/y3owk1n/fude/issues/67)) ([2e93f3a](https://github.com/y3owk1n/fude/commit/2e93f3ae3c2d492bfcb1c6e1de7df881c652f091))
+* **core:** undo one function or line with gz ([#65](https://github.com/y3owk1n/fude/issues/65)) ([ddba374](https://github.com/y3owk1n/fude/commit/ddba374f9fa4c7d551babc02bd78f0077a79ea8f))
+* **diagnostics:** show related places and unused code ([#42](https://github.com/y3owk1n/fude/issues/42)) ([ccc6008](https://github.com/y3owk1n/fude/commit/ccc600820d7b55fb15dd36f5ce0f2aa5e0d639a9))
+* **file:** edit files in UTF-16 and Latin-1 ([#58](https://github.com/y3owk1n/fude/issues/58)) ([f3f543a](https://github.com/y3owk1n/fude/commit/f3f543a8de3f27ff97ec4cbf049cf4bff6b330d7))
+* **file:** offer to create the folder a write needs ([#59](https://github.com/y3owk1n/fude/issues/59)) ([270b309](https://github.com/y3owk1n/fude/commit/270b30963734b01fd16a11a23daad953d064cada))
+* **file:** open what is piped into fude ([#60](https://github.com/y3owk1n/fude/issues/60)) ([810aca8](https://github.com/y3owk1n/fude/commit/810aca87b9d62069365fe1636b3825d816e05957))
+* **links:** open the link a server gives with gx ([#45](https://github.com/y3owk1n/fude/issues/45)) ([0bb767d](https://github.com/y3owk1n/fude/commit/0bb767d88934c129706d05c44aec89cd779c81ef))
+* **lsp:** open a file a server creates ([#44](https://github.com/y3owk1n/fude/issues/44)) ([dd157c7](https://github.com/y3owk1n/fude/commit/dd157c7fa4949adbc6fb924ff4773557e2b457ec))
+* **lsp:** step through a call's overloads with &lt;C-s&gt; ([#62](https://github.com/y3owk1n/fude/issues/62)) ([c744be4](https://github.com/y3owk1n/fude/commit/c744be46e4f65d5bbd9ed6507324ea0aac1ce8ce))
+* **markdown:** list a file's headings with gO ([#57](https://github.com/y3owk1n/fude/issues/57)) ([566d3c2](https://github.com/y3owk1n/fude/commit/566d3c28306ded51c65e1f154d8e8fd651acfdcf))
+* **protocol:** filter and sort completions as servers ask ([#61](https://github.com/y3owk1n/fude/issues/61)) ([b4ff312](https://github.com/y3owk1n/fude/commit/b4ff3123bba06c204cc8eb41cac6553f09c5f5cd))
+* **protocol:** show what a server says, asks and opens ([#43](https://github.com/y3owk1n/fude/issues/43)) ([7ccbe6f](https://github.com/y3owk1n/fude/commit/7ccbe6f893e1dab3500ad496e9098f7e958d7805))
+* **spell:** take a word back out of your words with zug ([#56](https://github.com/y3owk1n/fude/issues/56)) ([8a9dd2e](https://github.com/y3owk1n/fude/commit/8a9dd2e49b6f84e9a0111c4d704855bd497ecf0b))
+* **vim:** add :s flags and counts and sort by a pattern ([#35](https://github.com/y3owk1n/fude/issues/35)) ([5c9daf4](https://github.com/y3owk1n/fude/commit/5c9daf4920f0acdc86f68b6e973ce15d180b19fd))
+* **vim:** count lines, words and bytes with g&lt;C-g&gt; ([#51](https://github.com/y3owk1n/fude/issues/51)) ([53158ea](https://github.com/y3owk1n/fude/commit/53158ea324f16d204fc2a01634f5a590806dd905))
+* **vim:** go between block words, tags and functions ([#36](https://github.com/y3owk1n/fude/issues/36)) ([b1769db](https://github.com/y3owk1n/fude/commit/b1769db09fd0b2ec048989d5a269bb05977297d3))
+* **vim:** keep one of each run of equal lines with :uniq ([#50](https://github.com/y3owk1n/fude/issues/50)) ([f615d42](https://github.com/y3owk1n/fude/commit/f615d42157f3aba926cf2e453f551e71459c9641))
+* **vim:** make a macro from the last changes with :macro ([#68](https://github.com/y3owk1n/fude/issues/68)) ([c771099](https://github.com/y3owk1n/fude/commit/c771099e2b04e185946d978033e781fa732932b3))
+* **vim:** run a command in each tab page with :tabdo ([#52](https://github.com/y3owk1n/fude/issues/52)) ([78599cf](https://github.com/y3owk1n/fude/commit/78599cf68412a8cf1a92eb28ca874d80fce040fa))
+* **vim:** show which search match the cursor is on ([#55](https://github.com/y3owk1n/fude/issues/55)) ([b236418](https://github.com/y3owk1n/fude/commit/b2364182e25c7d8f96d46c1ba2b5197325fa7d36))
+* **vim:** step between marks with ]` and [` ([#37](https://github.com/y3owk1n/fude/issues/37)) ([549b6a7](https://github.com/y3owk1n/fude/commit/549b6a7774e5cae0affad1be8721ca7a5abd8852))
+* **window:** go to the first and last window ([#53](https://github.com/y3owk1n/fude/issues/53)) ([5934666](https://github.com/y3owk1n/fude/commit/5934666a494a4a18ca9406113e942495e6a43ed0))
+* **windows:** open a file, definition or buffer in a split ([#38](https://github.com/y3owk1n/fude/issues/38)) ([885929f](https://github.com/y3owk1n/fude/commit/885929f74791b6661e330ad3fd56900a7a093313))
+
+
+### Bug Fixes
+
+* **api:** keep what a server publishes beside what it answers ([#40](https://github.com/y3owk1n/fude/issues/40)) ([44b32a3](https://github.com/y3owk1n/fude/commit/44b32a3a1040ce51f2470c85a86917905f2b2a22))
+* **modules:** tell a module of every option set and server refresh ([#39](https://github.com/y3owk1n/fude/issues/39)) ([f26833a](https://github.com/y3owk1n/fude/commit/f26833adac26e3e1c68d229fdfecb655fb7ae2d3))
+* **protocol:** tell servers every feature fude handles ([#46](https://github.com/y3owk1n/fude/issues/46)) ([fbd1ae8](https://github.com/y3owk1n/fude/commit/fbd1ae8bfdf603e16d49fa5a38f9af4da4591e9d))
+* **vim:** repeat, join and delete text as their keys promise ([#33](https://github.com/y3owk1n/fude/issues/33)) ([7ae7251](https://github.com/y3owk1n/fude/commit/7ae72516ed18d0d6768565721898bfdf5c2bf9ea))
+* **vim:** stop a command on a line the file does not have ([#34](https://github.com/y3owk1n/fude/issues/34)) ([fc0a883](https://github.com/y3owk1n/fude/commit/fc0a8839ff33e497ce6b6ec7148b2d0850425a60))
+
 ## [0.4.7](https://github.com/y3owk1n/fude/compare/v0.4.6...v0.4.7) (2027-01-01)
 
 
