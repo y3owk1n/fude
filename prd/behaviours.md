@@ -76,9 +76,10 @@ Where fude departs, the line says so and cites the departure in
   file in fude, at line 12 when `:12` follows it. fude looks for a path
   beside the current file, then in the working directory. In markdown,
   either takes a link's destination from anywhere on the link. Elsewhere
-  either leaves out the brackets and marks around a link or path. Only the host runs
-  `gx`, as a guest's would open on the host's machine. With nothing under
-  the cursor, or no such file, the message says so.
+  either leaves out the brackets and marks around a link or path. Only the
+  host runs `gx`, as a guest's would open on the host's machine. With
+  nothing under the cursor, or no such file, the message says so. `<C-w>f`
+  opens the file in a split.
 
 ## Config
 
@@ -1311,6 +1312,8 @@ Where fude departs, the line says so and cites the departure in
 - B91 [2] `<C-w>c`, `<C-w>o`, `<C-w>q`, `<C-w>=` and `:q` in a split close
   or arrange splits as in Neovim, and `:sp`, `:vs`, `:on` and `:clo` split,
   keep only, or close the current window.
+- B620 [2] `<C-w>^` shows the buffer shown before in a split, or buffer n with
+  a count.
 - B420 [2] `<C-w>w` and `<C-w>W` move to the next and previous window,
   going round, and with a count n to window n, or the last. `<C-w>p` moves
   to the window current before, and says "no previous window" once that
@@ -2516,7 +2519,7 @@ Where fude departs, the line says so and cites the departure in
   publishing them, is asked for a file's when it opens, after each change
   and whenever the server asks fude to ask again. They show as B61's do.
 - B62 [5] `<C-]>` jumps to the definition and `K` shows hover, as in
-  Neovim with a server attached.
+  Neovim with a server attached. `<C-w>]` shows the definition in a split.
 - B368 [5] Hover and signature help show in a float at the cursor
   (B364). Hover again moves the focus into it, where it takes keys as any
   window does, and `:right` moves it into a split beside, which stays as

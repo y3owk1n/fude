@@ -1,6 +1,7 @@
 // Package links follows what is under the cursor: gx opens a link or a
-// file with the system's opener, and gf opens a file in fude. In markdown,
-// either takes a link's destination from anywhere on the link (B301).
+// file with the system's opener, gf opens a file in fude and <C-w>f opens it
+// in a split. In markdown, each takes a link's destination from anywhere on
+// the link (B301).
 package links
 
 import (
@@ -16,12 +17,14 @@ import (
 	"github.com/y3owk1n/fude/api"
 	"github.com/y3owk1n/fude/internal/home"
 	"github.com/y3owk1n/fude/internal/shell"
+	splits "github.com/y3owk1n/fude/internal/split"
 )
 
 // What links registers, by the ids its calls run them by.
 const (
 	open uint32 = iota + 1
 	edit
+	editSplit
 )
 
 // linkQuery finds a markdown link and its destination, in the inline text.
@@ -48,12 +51,13 @@ func (m *Module) Registered() []api.Registration {
 	return []api.Registration{
 		{Kind: api.Plug, Name: "open", Keys: "gx", Help: "opens the link or file under the cursor with the system's opener", ID: open, Host: true},
 		{Kind: api.Plug, Name: "file", Keys: "gf", Help: "opens the file under the cursor, at the line after a colon", ID: edit},
+		{Kind: api.Plug, Name: "file_split", Keys: "<C-w>f", Help: "opens the file under the cursor in a split", ID: editSplit},
 	}
 }
 
 func (m *Module) Init(context.Context, api.Scope) (api.Result, error) { return api.Result{}, nil }
 
-// Call runs gx or gf at the cursor.
+// Call runs gx, gf or <C-w>f at the cursor.
 func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (api.Result, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -80,6 +84,9 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 		return api.Result{Error: "no file named " + path}, nil
 	}
 	j := &api.Jump{Path: found}
+	if id == editSplit {
+		j.Where = splits.Way(s, false)
+	}
 	if line > 0 {
 		j.Line, j.Column = line, 1
 	}

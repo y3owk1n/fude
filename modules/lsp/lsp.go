@@ -17,6 +17,7 @@ import (
 	"sync"
 
 	"github.com/y3owk1n/fude/api"
+	splits "github.com/y3owk1n/fude/internal/split"
 	"github.com/y3owk1n/fude/protocol/lsp"
 )
 
@@ -48,6 +49,7 @@ const (
 	outgoingCalls
 	supertypes
 	subtypes
+	definitionSplit
 )
 
 // The callbacks lsp asks for, by id. A request's id is the id of the call
@@ -71,13 +73,13 @@ const (
 var methods = map[uint32]string{
 	hover: "textDocument/hover", definition: "textDocument/definition", typeDefinition: "textDocument/typeDefinition",
 	implementation: "textDocument/implementation", references: "textDocument/references", symbols: "textDocument/documentSymbol",
-	declaration: "textDocument/declaration",
+	declaration: "textDocument/declaration", definitionSplit: "textDocument/definition",
 }
 
 // what names each request in a message.
 var what = map[uint32]string{
 	hover: "hover", definition: "definition", typeDefinition: "type definition", implementation: "implementations",
-	references: "references", symbols: "symbols", declaration: "declaration",
+	references: "references", symbols: "symbols", declaration: "declaration", definitionSplit: "definition",
 }
 
 // kinds are the names of the protocol's symbol kinds.
@@ -118,6 +120,7 @@ func (m *Module) Registered() []api.Registration {
 	return []api.Registration{
 		{Kind: api.Plug, Name: "hover", Keys: "K", Help: "shows what the language server says of the symbol under the cursor", ID: hover, Enters: true},
 		{Kind: api.Plug, Name: "definition", Keys: "<C-]>", Help: "goes to the definition of the symbol under the cursor", ID: definition},
+		{Kind: api.Plug, Name: "definition_split", Keys: "<C-w>]", Help: "goes to the definition of the symbol under the cursor in a split", ID: definitionSplit},
 		{Kind: api.Plug, Name: "type_definition", Keys: "grt", Help: "goes to the definition of the type of the symbol under the cursor", ID: typeDefinition, Attached: true},
 		{Kind: api.Plug, Name: "implementations", Keys: "gri", Help: "lists the implementations of the symbol under the cursor", ID: implementation, Attached: true},
 		{Kind: api.Plug, Name: "references", Keys: "grr", Help: "lists the references to the symbol under the cursor", ID: references, Attached: true},
@@ -335,7 +338,11 @@ func (m *Module) Callback(_ context.Context, id uint32, s api.Scope) (api.Result
 	case renameCmd:
 		return api.Result{Apply: &api.WorkspaceEdit{Server: s.About["server"], Edit: out, Label: "rename"}}, nil
 	}
-	return located(id, out, enc), nil
+	res = located(id, out, enc)
+	if id == definitionSplit && res.Jump != nil {
+		res.Jump.Where = splits.Way(s, false)
+	}
+	return res, nil
 }
 
 func (m *Module) Work(context.Context, api.Job) (string, error) { return "", nil }
