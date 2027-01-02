@@ -80,6 +80,8 @@ Where fude departs, the line says so and cites the departure in
   host runs `gx`, as a guest's would open on the host's machine. With
   nothing under the cursor, or no such file, the message says so. `<C-w>f`
   opens the file in a split.
+- B618 [5] `gx` takes the link a language server gives the text under the
+  cursor, such as an import's documentation, before what the text says.
 
 ## Config
 

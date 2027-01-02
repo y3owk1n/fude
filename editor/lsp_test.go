@@ -62,14 +62,15 @@ import (
 // line up to the cursor, with a command. With files, it watches the Go
 // files under its root, hears of the Go files fude renames, creates and
 // deletes, and puts a line at the top of a Go file before it is renamed.
-// With refresh it asks for three things to be asked again at once. With
-// import, banana adds an import at the top, and apricot once resolved. With
-// split, rename makes a file new.go beside the document instead, and with
-// drop it deletes the document. With related, a diagnostic says where
-// another is and that its text is unused. With say, it shows two messages,
-// the second meant for a log, and with question it asks one with two
-// answers. With page it asks fude to show a web page, and with file the
-// third byte of the document's second line.
+// With import, banana adds an import at the top, and apricot once resolved.
+// With split, rename makes a file new.go beside the document instead, and
+// with drop it deletes the document. With related, a diagnostic says where
+// another is and that its text is unused. With links, the document's first
+// line links its first five letters to a page. With say, it shows two
+// messages, the second meant for a log, and with question it asks one with
+// two answers. With page it asks fude to show a web page, and with file the
+// third byte of the document's second line. With refresh it asks for three
+// things to be asked again at once.
 // With ask, it asks fude fake/ask when a document opens, and with note it
 // sends fude fake/note.
 // A whole text a change sends becomes the document's.
@@ -423,6 +424,8 @@ func TestFakeServer(t *testing.T) {
 				"insertText": "hello world", "range": span(p.Line, 0, p.Character),
 				"command": map[string]any{"title": "accepted", "command": "fake.accepted"},
 			}}})
+		case "textDocument/documentLink":
+			reply(m.ID, []any{map[string]any{"range": span(0, 0, 5), "target": "https://x.y/z"}})
 		case "textDocument/linkedEditingRange":
 			var ranges []any
 			p := m.Params.Position
@@ -469,6 +472,7 @@ func TestFakeServer(t *testing.T) {
 				"diagnostic": {"diagnosticProvider": map[string]any{}},
 				"inline":     {"inlineCompletionProvider": true},
 				"linked":     {"linkedEditingRangeProvider": true},
+				"links":      {"documentLinkProvider": map[string]any{}},
 				"ontype":     {"documentOnTypeFormattingProvider": map[string]any{"firstTriggerCharacter": ";"}},
 				"tokens":     {"semanticTokensProvider": map[string]any{"full": true, "legend": map[string]any{"tokenTypes": []string{"variable", "function"}, "tokenModifiers": []string{}}}},
 			}
@@ -1440,6 +1444,20 @@ func TestB623ShowDocument(t *testing.T) {
 	t.Setenv("FUDE_FAKE_OFFER", "file")
 	e, _ = withServer(t, "one\ntwo\n", "utf-8")
 	settle(t, e, func() bool { return e.Cursor() == 6 })
+}
+
+// B618
+func TestB618ServerLinks(t *testing.T) {
+	editortest.FakeProgram(t, "open", "xdg-open", "rundll32")
+	t.Setenv("FUDE_FAKE_OFFER", "links")
+	e, log := withServer(t, "fmt.x https://a.b/c\n", "utf-8")
+	e.Use(links.New())
+	heard(t, log, `"method":"textDocument/didOpen"`, 1)
+	feed(e, "gx")
+	settle(t, e, func() bool { return e.Message() == "opened https://x.y/z" })
+	// Off the server's links, what is under the cursor opens.
+	feed(e, "$gx")
+	settle(t, e, func() bool { return e.Message() == "opened https://a.b/c" })
 }
 
 // B65
