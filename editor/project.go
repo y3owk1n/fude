@@ -85,6 +85,12 @@ func (e *Session) onLoop(scope *api.Scope) {
 		}
 		return "", false
 	}
+	scope.Lost = func(id int) []api.Part {
+		if b, err := e.buffer(id); err == nil {
+			return b.parts(b.text.Lost())
+		}
+		return nil
+	}
 	scope.Trace = func(id, start, end int, lines bool) ([]api.Part, bool) {
 		if b, err := e.buffer(id); err == nil {
 			return b.trace(start, end, lines)

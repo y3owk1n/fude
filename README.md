@@ -88,7 +88,7 @@ fude main.go
 | Area | What you get |
 | :--- | :----------- |
 | **Editing** | Jump by label with `s`, edit every match with `<C-n>`, folds, surround, macros, abbreviations, `:s` with a live preview |
-| **Timeline** | Branching undo, `:earlier 10m`, `:timeline` to diff and restore, `gz` to undo one function or line, `:recover` after a crash |
+| **Timeline** | Branching undo, `:earlier 10m`, `:timeline` to diff and restore, `gz` to undo one function or line, `:pick deleted` to find deleted text, `:recover` after a crash |
 | **Syntax** | tree-sitter with 49 grammars built on first use, `daf` and `cia`, the enclosing function pinned on top |
 | **Language servers** | Several per file, hover, references, code actions with a preview, inlay hints, completion, semantic colours, code lenses, call hierarchies |
 | **Debugging** | DAP adapters, breakpoints, stepping and a panel of frames and variables |

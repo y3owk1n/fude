@@ -174,3 +174,44 @@ func TestB638TimelineOfLines(t *testing.T) {
 		t.Errorf(":timeline listed %q, want 7 states", editortest.Text(e))
 	}
 }
+
+// B639
+func TestB639PickDeleted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f.txt")
+	editortest.Change(t, path, "first line\nsecond line\nthird line\n")
+	e := editortest.Open(t, path)
+	e.Use(timeline.New())
+	e.SetSize(100, 24)
+	editortest.Feed(e, ":pick deleted<CR>")
+	if e.Message() != "no deleted text" {
+		t.Errorf("with nothing deleted, :pick deleted said %q", e.Message())
+	}
+	// Two lines go, a word of them comes back as part of a moved line, and a
+	// line typed is undone. Short text is left out.
+	editortest.Feed(e, "ggdjonever mind<Esc>uGcwab<Esc>xx:pick deleted<CR>")
+	var rows []string
+	editortest.Settle(t, e, func() bool {
+		f, _ := e.Menu()
+		rows = nil
+		for _, it := range f.Items {
+			rows = append(rows, it.Label)
+		}
+		return len(rows) > 0
+	})
+	if len(rows) != 3 || !strings.Contains(rows[0], "third") || !strings.Contains(rows[1], "never mind") || !strings.Contains(rows[2], "first line  (2 lines)") {
+		t.Fatalf(":pick deleted listed %q, want the newest first", rows)
+	}
+	editortest.Feed(e, "first")
+	editortest.Settle(t, e, func() bool {
+		f, _ := e.Menu()
+		return strings.Contains(f.Doc, "first line\nsecond line")
+	})
+	editortest.Feed(e, "<CR>")
+	editortest.Settle(t, e, func() bool { return strings.Contains(editortest.Text(e), "second") })
+	if got := editortest.Text(e); got != "aline\nfirst line\nsecond line" {
+		t.Errorf("picking the lines made %q", got)
+	}
+	if editortest.Feed(e, "u"); editortest.Text(e) != "aline" {
+		t.Errorf("u after it left %q", editortest.Text(e))
+	}
+}
