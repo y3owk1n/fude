@@ -263,7 +263,7 @@ func (h host) Unhandled(k string) error {
 	if w, ok := strings.CutPrefix(k, "<C-w>"); ok {
 		// The layout's keys do not reach a float, so <C-w> in one closes it,
 		// but for the keys that move between windows (B420).
-		if f := h.e.win; f.anchor != "" && !slices.Contains([]string{"w", "<C-w>", "W", "p", "<C-p>"}, w) {
+		if f := h.e.win; f.anchor != "" && !slices.Contains([]string{"w", "<C-w>", "W", "p", "<C-p>", "t", "<C-t>", "b", "<C-b>"}, w) {
 			h.e.closeFloat(f)
 			return nil
 		}

@@ -27,6 +27,8 @@ current one lit and a modified one marked ●.
 - `:sp file` and `:vs file` split and open a file.
 - `<C-w>h`, `<C-w>j`, `<C-w>k` and `<C-w>l` move between windows.
 - `<C-w>w` goes to the next one and `<C-w>p` back to the last one.
+- `<C-w>t` goes to the one at the top left and `<C-w>b` to the one at the
+  bottom right.
 - `<C-w>c` closes a window, and `<C-w>o` closes every other one.
 - `:q` in a split closes only that window.
 - `:hide` takes a window out of sight. The window keeps its buffer, a

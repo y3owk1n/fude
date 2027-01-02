@@ -558,6 +558,8 @@ func TestB420NextWindow(t *testing.T) {
 		{"<C-w>p", "a b *c"},
 		{"<C-w><C-p>", "a *b c"},
 		{"9<C-w>W", "a b *c"},
+		{"<C-w>t", "*a b c"},
+		{"<C-w>b", "a b *c"},
 	} {
 		if feed(e, c[0]); shown(e) != c[1] {
 			t.Errorf("%s left the windows %q, want %q", c[0], shown(e), c[1])
@@ -576,6 +578,7 @@ func TestB420NextWindow(t *testing.T) {
 		{"<C-w>W", "c"},
 		{"2<C-w>w", "a"},
 		{"<C-w>p", "c"},
+		{"<C-w>t", "b"},
 	} {
 		if feed(e, c[0]); text(e) != c[1] || len(e.Windows()) != 3 {
 			t.Errorf("%s with floats went to %q, with %d windows, want %q", c[0], text(e), len(e.Windows()), c[1])
