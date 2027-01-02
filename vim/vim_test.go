@@ -1444,3 +1444,6 @@ func TestB631Counts(t *testing.T) {
 		}
 	}
 }
+
+// B640
+func TestB640MacroOfChanges(t *testing.T) { cases(t) }

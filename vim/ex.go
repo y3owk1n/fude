@@ -103,6 +103,7 @@ func init() {
 			m.h.SetCursor(firstNonBlank(t, first, LineEnd(t, first)))
 			return nil
 		}},
+		{Command{"macro", nil, "{a-zA-Z} [n]", "puts the keys of the last n changes, with the motions between them, in a register for @ to run"}, (*Machine).exMacro},
 		{Command{"mark", []string{"ma", "k"}, "{a-zA-Z}", "sets the mark at the start of the range's last line"}, func(m *Machine, x exCall) error {
 			if c := x.arg; len(c) != 1 || !(c[0] >= 'a' && c[0] <= 'z' || c[0] >= 'A' && c[0] <= 'Z') {
 				return errors.New("a mark is a letter from a to z or A to Z")

@@ -1942,3 +1942,12 @@ A line diff of two texts that share little took memory that grew with the
 square of their lines, 251MB for 2,000 of them. It now gives up after 4,000
 lines removed and added, which takes 64MB, and replaces everything between
 the first difference and the last.
+
+## D82. `:macro` reads typed keys and not the timeline
+
+The timeline holds each change's edits and the keys of its command, but not
+the motions between changes (D7). Replaying edits alone would need a guess at
+where each goes. The vim machine keeps the keys of the last 1000 commands
+instead, as it keeps those of a recording, so `:macro q 3` gives the text
+`q` would have recorded (B640). They stay in memory, as keys can hold what the
+user never meant to keep.

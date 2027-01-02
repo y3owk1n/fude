@@ -1824,6 +1824,9 @@ Where fude departs, the line says so and cites the departure in
   each once and with the whole text beside the list. It leaves out text of
   under 4 characters and text the buffer still holds. Picking one puts it
   as `p` does. A module may give any list such texts.
+- B640 [2] `:macro x n` puts the keys of the last n changes, with the
+  motions between them, in register x, as a recording would. The keys are
+  kept in memory only.
 - B30 [2] `u` and `<C-r>` move along the current branch, as `:undo` and
   `:redo` do. An edit after an undo starts a new branch and keeps the old
   one.

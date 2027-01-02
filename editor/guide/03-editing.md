@@ -138,7 +138,8 @@ own.
 "|a b c d e" "dw2." "|d e"
 ```
 
-A macro records keys into a register.
+A macro records keys into a register. `:macro q 3` makes one from the last
+3 changes, when you did not think to record them.
 
 - `qa` starts recording keys into register `a` and `q` stops.
 - `@a` plays them back, and `@@` plays the last register played.
