@@ -773,6 +773,15 @@ and name, nested symbols indented under the one that holds them.
 - A file with none says "no symbols found".
 - `:pick symbols` searches the symbols of the whole project instead.
 
+## <Plug>(markdown.headings)
+
+`gO` in a markdown file by default, help's too. Lists the headings in the
+finder, each indented by its level, and `<CR>` goes to the one picked.
+
+- It needs no language server.
+- A file with none says "no headings".
+- Until markdown's grammar is built, it says so instead.
+
 ## <Plug>(lsp.rename)
 
 `grn` runs it while a language server is attached. Opens the command line

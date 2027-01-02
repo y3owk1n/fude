@@ -813,6 +813,9 @@ Where fude departs, the line says so and cites the departure in
     A row of `┌─┬─┐` shows above the table and `└─┴─┘` below it (B299).
     With the cursor in the table, all of it shows its text as it is
     (B300).
+- B632 [3] `gO` in a markdown file lists its headings in the finder, each
+  indented by its level, and goes to the one picked. It needs no language
+  server.
 - B16 [2] `.` repeats the last change with its count, and a new count
   replaces it. After a put from `"1` to `"8` it puts the next register.
 - B17 [2] `qx ... q` records keys into register `x` and `@x` replays
