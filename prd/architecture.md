@@ -953,8 +953,9 @@ share `revert`, which puts the file's text in as one `reload` node, so `u`
 brings the changes back (B155).
 
 `:sort`, `:join` and `:retab` change only text, so the machine runs them
-with its ranges. `:r` reads files, so the editor runs it, and
-`Machine.LineRange` gives it the range its own commands start with.
+with its ranges. `:r` reads files, so the editor runs it.
+`Machine.LineRange` reads the range an editor command starts with, and
+returns it as a `vim.Range`.
 `modules/shell` registers `:!`. It runs the command in `$SHELL -c` as a
 job, with the range's lines on stdin when it has one, and keeps those
 lines' text. Its output replaces them only while they are as it read

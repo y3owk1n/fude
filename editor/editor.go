@@ -1188,7 +1188,7 @@ func (e *Session) leave() {
 }
 
 func (e *Session) ex(line string) error {
-	first, last, rest, ranged, err := e.vim.LineRange(strings.TrimSpace(line))
+	r, rest, err := e.vim.LineRange(strings.TrimSpace(line))
 	if err != nil {
 		return err
 	}
@@ -1208,7 +1208,7 @@ func (e *Session) ex(line string) error {
 		if err := e.mayTake(&cmd); err != nil {
 			return err
 		}
-		return run(e, call{name, cmd, false, first, last, ranged})
+		return run(e, call{name, cmd, false, r})
 	}
 	if c, ok := commandsByName[name]; ok {
 		if e.power != Host && refuses(c.Name, arg) {
@@ -1219,7 +1219,7 @@ func (e *Session) ex(line string) error {
 				return err
 			}
 		}
-		return c.run(e, call{name, arg, force, first, last, ranged})
+		return c.run(e, call{name, arg, force, r})
 	}
 	if run, ok := e.commands[name]; ok {
 		if e.pathArgs[name] {
@@ -1227,7 +1227,7 @@ func (e *Session) ex(line string) error {
 				return err
 			}
 		}
-		return run(e, call{name, arg, force, first, last, ranged})
+		return run(e, call{name, arg, force, r})
 	}
 	return errors.New("not a command: " + line)
 }

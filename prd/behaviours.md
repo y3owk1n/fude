@@ -674,10 +674,11 @@ Where fude departs, the line says so and cites the departure in
   as `sh -c` reads no startup file. `:{range}!cmd` puts its lines through
   the command, and `!{motion}` and `!!` open the command line with the
   lines' range and `!`. `:r file` and `:r !cmd` put a file or a command's
-  output below the line. `:w !cmd` gives the command the lines, or every
-  line, and shows what it writes. A range that
-  changes while its command runs keeps the change, and the message says
-  so.
+  output below the line, and `:0r` above the first. `:w !cmd` gives the
+  command the lines, or every line, and shows what it writes. A range that
+  changes while its command runs keeps the change, and the message says so.
+- B610 [2] `:sort /pattern/` sorts by what follows the match on each line,
+  and with the flag `r` by the match. A flag `:sort` does not have stops it.
 - B157 [2] `:messages` lists the session's last 200 messages in a window,
   oldest first, since a toast goes away with the next key. `:marks`,
   `:jumps` and `:changes` list the buffer's marks, the window's jumps and
@@ -937,7 +938,11 @@ Where fude departs, the line says so and cites the departure in
 - B87 [2] `:g/pat/cmd` and `:v/pat/cmd` run an ex command on each matching
   or non-matching line, as one transaction.
 - B88 [2] `:{range}normal keys` runs keys on each line of the range, as one
-  transaction, and `:normal!` runs them without the mappings.
+  transaction, or at the cursor without a range, and `:normal!` runs them
+  without the mappings.
+- B619 [2] An address is a line number, so one past the last line stops the
+  command and changes nothing, and one left out is the cursor's line.
+  `:undo` and `:redo` refuse an argument.
 - B403 [2] `:{range}mark x` and `:{range}kx` set mark x, a to z or A to
   Z, at the start of the range's last line. `:delmarks` deletes the marks
   it names, with `a-d` for a to d, and `:delmarks!` every mark from a to
