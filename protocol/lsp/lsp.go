@@ -440,37 +440,80 @@ type answer struct {
 	version  string
 }
 
+// capabilities are what fude does with a server's answers. A server may
+// keep back what its client does not name, as rust-analyzer does code
+// actions and imports, so each part says all that fude handles (B614).
+func capabilities() map[string]any {
+	type m = map[string]any
+	markup := []string{"markdown", "plaintext"}
+	// A table of its own each time, since a server's capabilities go over each.
+	links := func() m { return m{"linkSupport": true} }
+	refresh := func() m { return m{"refreshSupport": true} }
+	diagnostics := func() m {
+		return m{"relatedInformation": true, "tagSupport": m{"valueSet": []int{1, 2}}, "dataSupport": true}
+	}
+	return m{
+		"general": m{"positionEncodings": []string{"utf-8", "utf-16"}},
+		"textDocument": m{
+			"callHierarchy": m{},
+			"codeAction": m{
+				"codeActionLiteralSupport": m{"codeActionKind": m{"valueSet": []string{
+					"", "quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite", "source", "source.organizeImports", "source.fixAll",
+				}}},
+				"dataSupport": true, "disabledSupport": true, "isPreferredSupport": true,
+				"resolveSupport": m{"properties": []string{"edit", "command"}},
+			},
+			"codeLens":      m{},
+			"colorProvider": m{},
+			"completion": m{"completionItem": m{
+				"snippetSupport": true, "documentationFormat": markup,
+				"resolveSupport": m{"properties": []string{"documentation", "detail", "additionalTextEdits"}},
+			}},
+			"declaration":        links(),
+			"definition":         links(),
+			"diagnostic":         diagnostics(),
+			"documentHighlight":  m{},
+			"documentLink":       m{},
+			"documentSymbol":     m{"hierarchicalDocumentSymbolSupport": true},
+			"formatting":         m{},
+			"hover":              m{"contentFormat": markup},
+			"implementation":     links(),
+			"inlayHint":          m{},
+			"inlineCompletion":   m{},
+			"linkedEditingRange": m{},
+			"onTypeFormatting":   m{},
+			"publishDiagnostics": diagnostics(),
+			"rangeFormatting":    m{},
+			"references":         m{},
+			"rename":             m{},
+			"semanticTokens":     m{"requests": m{"full": true}, "formats": []string{"relative"}, "tokenTypes": tokenTypes, "tokenModifiers": []string{}},
+			"signatureHelp": m{"signatureInformation": m{
+				"documentationFormat": markup, "activeParameterSupport": true, "parameterInformation": m{"labelOffsetSupport": true},
+			}},
+			"synchronization": m{"didSave": true},
+			"typeDefinition":  links(),
+			"typeHierarchy":   m{},
+		},
+		"window": m{"workDoneProgress": true, "showMessage": m{}, "showDocument": m{"support": true}},
+		"workspace": m{
+			"applyEdit": true, "configuration": true, "didChangeConfiguration": m{},
+			"codeLens":              refresh(),
+			"diagnostics":           refresh(),
+			"didChangeWatchedFiles": m{"dynamicRegistration": true, "relativePatternSupport": true},
+			"executeCommand":        m{},
+			"fileOperations":        m{"willRename": true, "didRename": true, "didCreate": true, "didDelete": true},
+			"inlayHint":             refresh(),
+			"semanticTokens":        refresh(),
+			"symbol":                m{},
+			"workspaceEdit":         m{"documentChanges": true, "resourceOperations": []string{"create"}},
+		},
+	}
+}
+
 // write sends initialize, waits for the server's answer, then sends what is
 // queued, in order, until the server exits.
 func (c *Client) write(sv Server, initialized <-chan answer, notify func(string, json.RawMessage)) {
-	caps := map[string]any{
-		"general": map[string]any{"positionEncodings": []string{"utf-8", "utf-16"}},
-		"textDocument": map[string]any{
-			"completion":         map[string]any{"completionItem": map[string]any{"snippetSupport": true}},
-			"diagnostic":         map[string]any{},
-			"publishDiagnostics": map[string]any{},
-			"inlayHint":          map[string]any{},
-			"inlineCompletion":   map[string]any{},
-			"onTypeFormatting":   map[string]any{},
-			"semanticTokens":     map[string]any{"requests": map[string]any{"full": true}, "formats": []string{"relative"}, "tokenTypes": tokenTypes, "tokenModifiers": []string{}},
-			"synchronization":    map[string]any{"didSave": true},
-			"declaration":        map[string]any{"linkSupport": true},
-			"documentHighlight":  map[string]any{},
-			"codeLens":           map[string]any{},
-			"callHierarchy":      map[string]any{},
-			"typeHierarchy":      map[string]any{},
-			"linkedEditingRange": map[string]any{},
-		},
-		"window": map[string]any{"workDoneProgress": true},
-		"workspace": map[string]any{
-			"configuration": true, "didChangeConfiguration": map[string]any{},
-			"codeLens":              map[string]any{"refreshSupport": true},
-			"diagnostics":           map[string]any{"refreshSupport": true},
-			"semanticTokens":        map[string]any{"refreshSupport": true},
-			"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true, "relativePatternSupport": true},
-			"fileOperations":        map[string]any{"willRename": true, "didRename": true, "didCreate": true, "didDelete": true},
-		},
-	}
+	caps := capabilities()
 	merge(caps, sv.Capabilities)
 	params := map[string]any{
 		"processId": nil, "rootUri": URI(sv.Root), "initializationOptions": sv.Options,

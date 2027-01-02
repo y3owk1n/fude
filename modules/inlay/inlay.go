@@ -32,7 +32,7 @@ func New() *Module {
 func (m *Module) Name() string { return "inlay" }
 
 func (m *Module) Subscribed() []string {
-	return []string{"buffer.opened", "buffer.changed", "buffer.closed", "lsp.attached", "option.set", "config.reloaded"}
+	return []string{"buffer.opened", "buffer.changed", "buffer.closed", "lsp.attached", "lsp.refresh", "option.set", "config.reloaded"}
 }
 
 func (m *Module) Registered() []api.Registration {
@@ -45,14 +45,17 @@ func (m *Module) Call(context.Context, uint32, api.Scope, ...int) (api.Result, e
 	return api.Result{}, nil
 }
 
-// Event asks the server again after each change, once a server attaches
-// and once inlay_hints turns on. Turning it off takes the hints away.
+// Event asks the server again after each change, once a server attaches or
+// asks for it, and once inlay.enabled turns on. Turning it off takes the
+// hints away.
 func (m *Module) Event(_ context.Context, name string, s api.Scope) (api.Result, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	buf := s.About["buffer"]
 	switch event, detail, _ := strings.Cut(name, " "); {
 	case event == "option.set" && detail != "inlay.enabled":
+		return api.Result{}, nil
+	case event == "lsp.refresh" && detail != "inlayHint":
 		return api.Result{}, nil
 	case event == "lsp.attached":
 		delete(m.without, buf)
