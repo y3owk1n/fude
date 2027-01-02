@@ -420,7 +420,7 @@ func (e *Session) notified(s *server, method string, params json.RawMessage) {
 	// file:///C:/x, so the paths are what match.
 	path, ok := lsp.Path(p.URI)
 	if i := slices.IndexFunc(s.bufs, func(b *buffer) bool { return ok && b.is(path) }); i >= 0 {
-		e.published(s, s.bufs[i], params)
+		e.published(s, s.bufs[i], params, false)
 	}
 }
 
@@ -447,12 +447,12 @@ func (e *Session) told(s *server, name, method string, params json.RawMessage, i
 }
 
 // published tells every module subscribed to lsp.published of the
-// diagnostics s published for b, as the server sent them, each publish an
-// event of its own (B292).
-func (e *Editor) published(s *server, b *buffer, params json.RawMessage) {
+// diagnostics s published for b, or answered when asked for them, as the
+// server sent them, each an event of its own (B292).
+func (e *Editor) published(s *server, b *buffer, params json.RawMessage, asked bool) {
 	for _, l := range e.listeners {
 		if slices.Contains(l.p.Subscribed(), "lsp.published") {
-			l.put(event{name: "lsp.published", detail: s.name, buf: b, extra: api.Context{"server": s.name, "encoding": s.client.Encoding(), "params": string(params)}}, nil)
+			l.put(event{name: "lsp.published", detail: s.name, buf: b, extra: api.Context{"server": s.name, "encoding": s.client.Encoding(), "params": string(params), "asked": strconv.FormatBool(asked)}}, nil)
 		}
 	}
 }

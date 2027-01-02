@@ -27,6 +27,9 @@ func TestB470PulledDiagnostics(t *testing.T) {
 	// ask again.
 	feed(e, ":w<CR>")
 	settle(t, e, errors(1))
+	// Those it publishes show too.
+	e, _ = withServer(t, "worse bad\n", "utf-8")
+	settle(t, e, errors(2))
 }
 
 // B471

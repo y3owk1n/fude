@@ -2519,7 +2519,8 @@ Where fude departs, the line says so and cites the departure in
   in full, without moving.
 - B470 [5] A server that offers diagnostics to be asked for, rather than
   publishing them, is asked for a file's when it opens, after each change
-  and whenever the server asks fude to ask again. They show as B61's do.
+  and whenever the server asks fude to ask again. They show as B61's do,
+  beside any the same server publishes.
 - B62 [5] `<C-]>` jumps to the definition and `K` shows hover, as in
   Neovim with a server attached. `<C-w>]` shows the definition in a split.
 - B368 [5] Hover and signature help show in a float at the cursor

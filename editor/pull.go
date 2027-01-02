@@ -8,7 +8,7 @@ import (
 )
 
 // askDiagnostics asks s for b's diagnostics when s offers them to be asked
-// for, and shows them as those a server publishes show. One request waits at
+// for, and shows them beside those s publishes. One request waits at
 // a time, and a change while it waits asks again once it is answered (B470).
 func (ed *Editor) askDiagnostics(s *server, b *buffer) {
 	if !s.client.Supports("diagnosticProvider") {
@@ -41,7 +41,7 @@ func (ed *Editor) askDiagnostics(s *server, b *buffer) {
 		}
 		if json.Unmarshal(res, &r) == nil && r.Kind == "full" {
 			params, _ := json.Marshal(map[string]any{"uri": uri, "diagnostics": r.Items})
-			ed.published(s, b, params)
+			ed.published(s, b, params, true)
 		}
 		if again {
 			ed.askDiagnostics(s, b)
