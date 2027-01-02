@@ -236,9 +236,11 @@ type Machine struct {
 	// Macros.
 	recording rune // the register being recorded into, or 0
 	macro     []Key
-	executed  rune // the register @@ replays
-	beep      bool // a motion failed, which stops a running macro
-	depth     int  // nested replays, to stop runaway recursion
+	stroke    stroke   // the command being typed, for :macro
+	strokes   []stroke // the commands typed before it, oldest first
+	executed  rune     // the register @@ replays
+	beep      bool     // a motion failed, which stops a running macro
+	depth     int      // nested replays, to stop runaway recursion
 
 	// Visual mode.
 	visual     Key // v, V or <C-v>
@@ -477,10 +479,12 @@ func (m *Machine) Feed(k Key) error {
 	if m.recording != 0 {
 		if k == "q" && m.idle() && len(m.held) == 0 {
 			m.stopRecording()
+			m.stroke = stroke{}
 			return nil
 		}
 		m.macro = append(m.macro, k)
 	}
+	defer m.logKey(k, m.recording)
 	return m.press(k)
 }
 
@@ -629,6 +633,7 @@ func (m *Machine) apply(edits []Edit, label string) error {
 		}
 	}
 	if len(edits) > 0 {
+		m.stroke.edit = true
 		m.keepLine(edits)
 	}
 	if err := m.h.Apply(edits, label); err != nil || len(edits) == 0 {
@@ -768,26 +773,36 @@ func (m *Machine) execute(name rune, n int) error {
 	return nil
 }
 
-// stopRecording saves the recorded keys as text in the register, appending
-// for an uppercase name.
+// stopRecording saves the recorded keys in the register.
 func (m *Machine) stopRecording() {
+	m.setMacro(m.recording, m.macro)
+	m.recording, m.macro = 0, nil
+}
+
+// setMacro saves keys as text in register name, appending for an uppercase
+// one.
+func (m *Machine) setMacro(name rune, keys []Key) {
+	r := register{text: macroText(keys)}
+	if unicode.IsUpper(name) {
+		name = unicode.ToLower(name)
+		r.text = m.regs[name].text + r.text
+	}
+	if m.regs == nil {
+		m.regs = map[rune]register{}
+	}
+	m.regs[name] = r
+}
+
+// macroText is keys as text that Keys reads back.
+func macroText(keys []Key) string {
 	var b strings.Builder
-	for _, k := range m.macro {
+	for _, k := range keys {
 		if k == "<" {
 			k = "<lt>"
 		}
 		b.WriteString(string(k))
 	}
-	name := unicode.ToLower(m.recording)
-	if m.regs == nil {
-		m.regs = map[rune]register{}
-	}
-	r := register{text: b.String()}
-	if unicode.IsUpper(m.recording) {
-		r.text = m.regs[name].text + r.text
-	}
-	m.regs[name] = r
-	m.recording, m.macro = 0, nil
+	return b.String()
 }
 
 // Paste inserts s as typed text, with no key mapping applied. In normal mode

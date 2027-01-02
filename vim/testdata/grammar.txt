@@ -671,3 +671,10 @@
 "x\na\n|a" ":2,$uniq u<CR>" "|x"
 "|1 a\n2 a\n2 b" ":uniq /\\d/<CR>" "|1 a\n2 b"
 "|1 a\n2 a\n2 b" ":uniq r /\\d/<CR>" "|1 a\n2 a"
+
+# B640
+"|a b c\nd e f" "wcwX<Esc>jx:macro q<CR>k0@q" "| X c\nd  f"
+"|a b c\nd e f\ng h" "ciwX<Esc>wxj0:macro q 2<CR>@q" "X  c\nX | f\ng h"
+"|a\nb\nc" "xj:macro q<CR>@qj@q" "\n\n|"
+"|a\nb" "qqxq:macro z<CR>j@z" "\n|"
+"|ab\ncd" "ix<Esc>:s/x/y/<CR>j0:macro q 2<CR>@q" "yab\n|ycd"

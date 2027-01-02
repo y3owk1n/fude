@@ -315,6 +315,28 @@ without a range, as `J` does.
 "|a\n  b" ":j!<CR>" "|a  b"
 ```
 
+## :macro
+
+Puts the keys of the last n changes in a register, as if `q` had recorded
+them, for `@` to run. Without n it takes the last change. `:macro q 3` and
+then `@q` makes the last 3 changes again where the cursor is, and at each
+multicursor.
+
+- The motions between the changes are included. Those before the first
+  change and after the last are not.
+- The keys start at the first change, so put the cursor where that one
+  began.
+- An uppercase name adds the keys to what the lowercase register holds.
+- fude keeps the keys of the last 1000 commands, in memory only. It
+  forgets them when it quits. The register stays, as any other does.
+- With fewer changes typed, it says how many there are.
+- Text pasted from the terminal is not in the keys, and a `.` stays a `.`,
+  as in a recording.
+
+```keys
+"|one a\ntwo b" "cwx<Esc>wr-j0:macro q 2<CR>@q" "x -\nx |-"
+```
+
 ## :mark
 
 Sets mark x at the start of the range's last line, or of the cursor's, so
