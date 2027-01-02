@@ -904,6 +904,15 @@ counted from 1 before it moves.
 - A place past either end is refused.
 - A buffer opened later goes last.
 
+## :bfirst
+
+Shows the first buffer being edited in the current window, as `[B` does.
+`:brewind` is the same.
+
+## :blast
+
+Shows the last buffer being edited in the current window, as `]B` does.
+
 ## :bnext
 
 Shows the next buffer being edited in the current window, after the last
