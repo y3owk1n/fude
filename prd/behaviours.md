@@ -1819,6 +1819,11 @@ Where fude departs, the line says so and cites the departure in
 - B638 [2] `:timeline` with a range lists only the states that changed
   those lines. In that window `d` diffs the lines at the state under the
   cursor against now, and `<CR>` restores only the lines, as a new state.
+- B639 [2] `:pick deleted` lists the text deleted from the buffer, in
+  earlier sessions too, and the text on undone branches, newest first,
+  each once and with the whole text beside the list. It leaves out text of
+  under 4 characters and text the buffer still holds. Picking one puts it
+  as `p` does. A module may give any list such texts.
 - B30 [2] `u` and `<C-r>` move along the current branch, as `:undo` and
   `:redo` do. An edit after an undo starts a new branch and keeps the old
   one.

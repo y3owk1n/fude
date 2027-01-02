@@ -376,6 +376,10 @@ picking one opens it. The sources come from modules:
 - `help`, `keymaps` and `commands`, which open help, run a key or run a
   command
 - `tasks` and `terminals`, which run a task or show a terminal
+- `deleted`, the text deleted from the current buffer, newest first, and
+  text on undone branches, which puts the one picked as `p` does. It
+  leaves out text of under 4 characters and text the buffer still holds.
+  The text picked is in the unnamed register too, so `p` puts it again
 
 A plugin may add more. `<Tab>` completes the source, and a name no source
 has says which there are. In the finder `<C-q>` closes it and makes its

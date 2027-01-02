@@ -68,8 +68,10 @@ type finder struct {
 	// picked, or in the matches of a live list, or -1, the item, the query,
 	// and false when cancelled.
 	prompt string
-	title  string // drawn in the box's border, such as :pick's source
-	typed  string // the query as it stood when the finder closed
+	texts  map[string]string // what shows beside each item of a list, or nil
+	textAs string            // the filetype they are in
+	title  string            // drawn in the box's border, such as :pick's source
+	typed  string            // the query as it stood when the finder closed
 	chose  func(picked int, item, query string, ok bool)
 	// A module's live pick: the module and pick its items come from, and
 	// found takes the items it answers a query with (B285).
@@ -311,7 +313,7 @@ func (f *finder) box(query string, cursor, width, height int) wire.Menu {
 	// A margin of two columns and a row keeps the box off the screen's edges.
 	total, h := min(162, width-4), min(22, height-2)
 	w, docW := total, 0
-	if total >= 60 && (f.chose == nil || f.places || f.asFiles) {
+	if total >= 60 && (f.chose == nil || f.places || f.asFiles || f.texts != nil) {
 		w = total / 2
 		docW = total - w
 	}
@@ -461,6 +463,9 @@ func (f *finder) box(query string, cursor, width, height int) wire.Menu {
 		}
 		// The previewed file's path heads the preview, over a rule.
 		path, _, _, _ := grepSpot(f.shown)
+		if f.texts != nil {
+			path = f.shown
+		}
 		head := path + "\n\n"
 		doc = head + f.preview
 		docSpans = []wire.Span{{Start: 0, End: len(path), Name: "comment"}, {Start: len(path) + 1, End: len(path) + 1, Name: "markup.rule"}}
@@ -587,7 +592,11 @@ const finderPrompt = "› "
 func (f *finder) read(m string, rows, cols int) {
 	path, line, _, _ := grepSpot(m)
 	text, at, image := path+" is outside the project", -1, ""
-	if f.project == "" || inside(f.project, path) {
+	var filetype string
+	if own, ok := f.texts[m]; ok {
+		text, at = excerpt(strings.NewReader(own), 0, rows, previewMore, cols)
+		filetype = f.textAs
+	} else if filetype = f.filetype(path); f.project == "" || inside(f.project, path) {
 		if cfg, format, err := imageFile(path); err == nil {
 			text, image = fmt.Sprintf("%s, %d by %d pixels", strings.ToUpper(format), cfg.Width, cfg.Height), path
 		} else {
@@ -596,7 +605,7 @@ func (f *finder) read(m string, rows, cols int) {
 	}
 	var spans []wire.Span
 	if at >= 0 {
-		hl, err := syntax.Highlight(f.filetype(path), f.queries, text)
+		hl, err := syntax.Highlight(filetype, f.queries, text)
 		spans = shownSpans(spans[:0], hl)
 		if err != nil {
 			logLine(err.Error())
@@ -621,18 +630,23 @@ func imageFile(path string) (image.Config, string, error) {
 	return image.DecodeConfig(r)
 }
 
-// preview returns rows lines of the file at path from a third of them
-// above line, and up to more lines after them for a window frontend to
-// scroll to, cut to cols columns with tabs as 4 spaces, and the row line
-// is on. A file with a zero byte in its first 16KB, or one that fails to
-// read, shows why there is no preview.
+// preview returns the excerpt of the file at path.
 func preview(path string, line, rows, more, cols int) (string, int) {
 	f, err := os.Open(path)
 	if err != nil {
 		return err.Error(), -1
 	}
 	defer f.Close()
-	r := bufio.NewReaderSize(f, 16<<10)
+	return excerpt(f, line, rows, more, cols)
+}
+
+// excerpt returns rows lines of src from a third of them above line, and up
+// to more lines after them for a window frontend to scroll to, cut to cols
+// columns with tabs as 4 spaces, and the row line is on. Text with a zero
+// byte in its first 16KB, or that fails to read, shows why there is no
+// preview.
+func excerpt(src io.Reader, line, rows, more, cols int) (string, int) {
+	r := bufio.NewReaderSize(src, 16<<10)
 	if head, _ := r.Peek(16 << 10); bytes.IndexByte(head, 0) >= 0 {
 		return "binary file", -1
 	}

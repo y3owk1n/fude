@@ -1670,6 +1670,7 @@ func (e *Session) sharedScope(b *buffer, t api.Text) api.Scope {
 	s.Register = func(rune) (string, bool, error) { return "", false, nil }
 	s.StateText = func(int, int) (string, bool) { return "", false }
 	s.Trace = func(int, int, int, bool) ([]api.Part, bool) { return nil, true }
+	s.Lost = func(int) []api.Part { return nil }
 	s.Registers = func() []api.RegisterText { return nil }
 	s.Search = func() (string, bool) { return "", true }
 	s.Recording = func() string { return "" }
@@ -1984,6 +1985,12 @@ func (e *Session) showPick(p api.Module, b *buffer, pk *api.Pick, save *saving) 
 	}
 	// stale, so the first frame matches the items, which are all here.
 	f = &finder{paths: pk.Items, stale: true, prompt: prompt, title: pk.Title, hint: pk.Hint, places: pk.Places, asFiles: pk.Files, enc: pk.Encoding, chose: answer, owner: p, pick: pk.ID, tell: tell}
+	if n := len(pk.Texts); n > 0 && n == len(pk.Items) {
+		f.texts, f.textAs = map[string]string{}, e.filetype(b)
+		for i, item := range pk.Items {
+			f.texts[item] = pk.Texts[i]
+		}
+	}
 	if pk.Live {
 		f.lookup = func(q string, found func([]string, error)) {
 			f.found = found

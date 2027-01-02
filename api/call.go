@@ -221,6 +221,9 @@ type Pick struct {
 	Title, Hint  string
 	Query        string
 	Live, Places bool
+	// Texts are what shows beside each item, in the buffer's language. The
+	// items then have to differ (B639).
+	Texts []string
 	// Files makes the items file paths, which show, preview and open as
 	// :pick files's do. The owner still hears which was picked (B314).
 	Files    bool
@@ -706,6 +709,11 @@ type Scope struct {
 	// says the range is whole lines, without the last line break. Only a
 	// call has it (B636).
 	Trace func(buffer, start, end int, lines bool) (parts []Part, whole bool)
+	// Lost returns the text changes took out of a buffer, newest first. That
+	// is what each state the text came through replaced, and what the states
+	// on undone branches wrote. A part's State is the one that replaced or
+	// wrote it. Only a call has it (B639).
+	Lost func(buffer int) []Part
 	// Marks returns the current buffer's marks, Jumps the current window's
 	// jumps, oldest first, and Changes where the current buffer changed,
 	// oldest first. Messages returns the messages shown, oldest first, and

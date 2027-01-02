@@ -50,6 +50,37 @@ func (b *Buffer) Trace(start, end int, lines bool) (parts []Part, whole bool) {
 	}
 }
 
+// Lost returns the text that changes took out of the buffer, newest first.
+// That is what each node on the way to the head replaced, and what each node
+// off that way wrote. A part's range is where the text was, before the node that
+// replaced it or after the one that wrote it. ID is that node.
+func (b *Buffer) Lost() []Part {
+	kept := map[NodeID]bool{}
+	for id := b.head; ; {
+		i, ok := b.index(id)
+		if !ok {
+			break
+		}
+		kept[id] = true
+		id = b.nodes[i].Parent
+	}
+	var out []Part
+	for _, n := range slices.Backward(b.nodes) {
+		c, shift := net(n), 0
+		for i, e := range c.Edits {
+			p := Part{ID: n.ID, Start: e.Start, End: e.End, Text: c.Removed[i]}
+			if !kept[n.ID] {
+				p = Part{ID: n.ID, Start: e.Start + shift, End: e.Start + shift + len(e.Text), Text: e.Text}
+			}
+			shift += len(e.Text) - (e.End - e.Start)
+			if p.Text != "" {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
 // How a change met a range.
 type met int
 

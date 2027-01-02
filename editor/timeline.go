@@ -255,6 +255,11 @@ func (b *buffer) trace(start, end int, lines bool) ([]api.Part, bool) {
 		return nil, true
 	}
 	parts, whole := b.text.Trace(start, end, lines)
+	return b.parts(parts), whole
+}
+
+// parts are b's parts as a module reads them.
+func (b *buffer) parts(parts []kernel.Part) []api.Part {
 	at := map[kernel.NodeID]int{}
 	for i, id := range states(b) {
 		at[id] = i
@@ -268,7 +273,7 @@ func (b *buffer) trace(start, end int, lines bool) ([]api.Part, bool) {
 		}
 		out[i] = api.Part{State: state, Start: p.Start, End: p.End, Text: p.Text}
 	}
-	return out, whole
+	return out
 }
 
 // travel moves b's text as tr asks: to a state, or with New making a

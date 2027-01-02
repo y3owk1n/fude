@@ -42,6 +42,12 @@ it covers, and leaves the rest of the file as it is.
 - `gz` again, or `.`, goes further back. `3gzaf` goes back 3 versions.
 - It is a change, so `u` undoes it.
 
+## Finding deleted text
+
+`:pick deleted` lists the text deleted from the file, in earlier sessions
+too, and the text on undone branches. Each shows in full beside the list,
+and `<CR>` puts it at the cursor.
+
 ## After a crash
 
 The timeline is written as changes are made.

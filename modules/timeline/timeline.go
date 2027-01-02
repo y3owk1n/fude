@@ -1,8 +1,9 @@
 // Package timeline is what lists, moves through and restores the states of
 // a buffer's text: :timeline and its window's keys, :earlier, :later,
 // :restore, :diff and :recover (B31, B32, B34, B35). gz puts part of the
-// text back to what it held before (B637), and :timeline with a range lists
-// the states that changed those lines (B638).
+// text back to what it held before (B637), :timeline with a range lists the
+// states that changed those lines (B638), and :pick deleted puts back text
+// that was deleted (B639).
 package timeline
 
 import (
@@ -33,6 +34,7 @@ const (
 	restoreKey
 	relist
 	undoPart
+	deleted
 )
 
 // title is the timeline window's.
@@ -51,6 +53,7 @@ type Module struct {
 	src   int        // the buffer
 	rows  []int      // the state on each line
 	parts []api.Part // what the lines held at each state, for a range of them
+	lost  []string   // the texts :pick deleted lists
 }
 
 // New returns timeline.
@@ -72,6 +75,7 @@ func (m *Module) Registered() []api.Registration {
 		{Kind: api.Plug, Name: "later", Help: "moves the text a state forward", ID: laterKey},
 		{Kind: api.Plug, Name: "diff", Help: "shows how the state under the cursor differs from now", ID: diffKey},
 		{Kind: api.Plug, Name: "restore", Help: "makes the state under the cursor the newest", ID: restoreKey},
+		{Kind: api.Source, Name: "deleted", Help: "the text deleted from the buffer, and puts the one picked", ID: deleted},
 		{Kind: api.Operator, Name: "gz", Counts: true, Help: "puts the text a motion or object covers back to what it was before it last changed", ID: undoPart},
 		{Kind: api.Plug, Name: "list", Help: "lists the timeline again, with the cursor on the state the text is at", ID: relist},
 	}
@@ -86,6 +90,8 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 	arg := strings.TrimSpace(s.About["args"])
 	b := m.source(s)
 	switch id {
+	case deleted:
+		return m.pick(s, b), nil
 	case undoPart:
 		n, _ := strconv.Atoi(s.About["count"])
 		return back(s, b, args[0], args[1], args[2] == 1, n), nil
@@ -249,6 +255,43 @@ func back(s api.Scope, b, start, end int, lines bool, n int) api.Result {
 		return api.Result{Error: "its last change reaches past this text, cover more"}
 	}
 	return api.Result{Edits: shifted(diff.Edits(now, text), start)}
+}
+
+// lostMost is how many texts :pick deleted lists.
+const lostMost = 1000
+
+// pick lists the text deleted from buffer b, newest first. It leaves out text
+// of fewer than 4 characters besides blanks, and text the buffer still holds.
+func (m *Module) pick(s api.Scope, b int) api.Result {
+	states := s.States(b)
+	now := s.Text.Slice(0, s.Text.Len())
+	seen, labels := map[string]bool{}, map[string]int{}
+	pk := &api.Pick{ID: deleted, Title: "deleted text", Query: s.About["args"]}
+	m.lost = nil
+	for _, p := range s.Lost(b) {
+		body := strings.TrimSpace(p.Text)
+		if seen[body] || len([]rune(strings.Join(strings.Fields(body), ""))) < 4 || strings.Contains(now, body) {
+			continue
+		}
+		seen[body] = true
+		first, _, _ := strings.Cut(body, "\n")
+		label := states[p.State].Time.Format("15:04:05") + "  " + first
+		if n := strings.Count(body, "\n"); n > 0 {
+			label += fmt.Sprintf("  (%d lines)", n+1)
+		}
+		if labels[label]++; labels[label] > 1 {
+			label += fmt.Sprintf("  #%d", labels[label])
+		}
+		m.lost = append(m.lost, p.Text)
+		pk.Items, pk.Texts = append(pk.Items, label), append(pk.Texts, strings.Trim(p.Text, "\n"))
+		if len(m.lost) == lostMost {
+			break
+		}
+	}
+	if len(m.lost) == 0 {
+		return api.Result{Error: "no deleted text"}
+	}
+	return api.Result{Pick: pk}
 }
 
 // undid reports whether gz made the state label names.
@@ -417,8 +460,21 @@ func (m *Module) Event(context.Context, string, api.Scope) (api.Result, error) {
 	return api.Result{}, nil
 }
 
-func (m *Module) Callback(context.Context, uint32, api.Scope) (api.Result, error) {
-	return api.Result{}, nil
+// Callback puts the deleted text picked, as p does. Text that was whole lines
+// goes on lines of its own.
+func (m *Module) Callback(_ context.Context, id uint32, s api.Scope) (api.Result, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i, _ := strconv.Atoi(s.About["picked"])
+	if id != deleted || s.About["ok"] != "true" || i < 0 || i >= len(m.lost) {
+		return api.Result{}, nil
+	}
+	text := m.lost[i]
+	lines := strings.HasPrefix(text, "\n") || strings.HasSuffix(text, "\n")
+	if lines {
+		text = strings.TrimSuffix(strings.TrimPrefix(text, "\n"), "\n") + "\n"
+	}
+	return api.Result{Registers: []api.RegisterText{{Name: "\"", Text: text, Linewise: lines}}, Ex: []string{"normal! p"}}, nil
 }
 
 func (m *Module) Work(context.Context, api.Job) (string, error) { return "", nil }
