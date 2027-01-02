@@ -146,6 +146,22 @@ func TestB89Buffers(t *testing.T) {
 	}
 }
 
+// B620, for <C-w>^
+func TestB620AlternateSplit(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	editortest.Change(t, a, "aaa\n")
+	editortest.Change(t, b, "bbb\n")
+	e := open(t, a)
+	if feed(e, "<C-w>^"); len(e.Windows()) != 1 || e.Message() == "" {
+		t.Errorf("with one buffer, <C-w>^ left %d windows and said %q", len(e.Windows()), e.Message())
+	}
+	feed(e, ":e "+b+"<CR>")
+	if feed(e, "<C-w>^"); len(e.Windows()) != 2 || text(e) != "aaa" {
+		t.Errorf("<C-w>^ left %d windows, on %q, want the other buffer in a split", len(e.Windows()), text(e))
+	}
+}
+
 // B428
 func TestB428BracketBuffers(t *testing.T) {
 	dir := t.TempDir()

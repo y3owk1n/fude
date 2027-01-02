@@ -13,7 +13,8 @@ A buffer with changes stays loaded when the window shows another.
 - `:bn` and `:bp` go to the next and previous buffer you edit, past help
   and lists, as `]b` and `[b` do.
 - `:bd` closes one.
-- `<C-^>` goes back to the buffer the window showed before.
+- `<C-^>` goes back to the buffer the window showed before, and `<C-w>^`
+  shows it in a split.
 
 Once two or more files are open, the top row lists them by number, the
 current one lit and a modified one marked ●.

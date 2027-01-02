@@ -9,7 +9,7 @@ and a program that embeds the editor does the same.
 | [`autopairs`](autopairs) | a bracket or quote typed comes with its closing one |
 | [`blame`](blame) | `:blame` shows who changed the cursor's line |
 | [`bufferline`](bufferline) | what the top row lists, the open buffers with files |
-| [`buffers`](buffers) | `:buffer`, `:bnext`, `:bprevious`, `:update`, `:bdelete` and `:enew` |
+| [`buffers`](buffers) | `:buffer`, `:bnext`, `:bprevious`, `:update`, `:bdelete` and `:enew`, and `<C-w>^` for the buffer before in a split |
 | [`colours`](colours) | text that names a colour shows on it, and a server's colours |
 | [`comment`](comment) | `gc` comments and uncomments |
 | [`completion`](completion) | buffer words, paths and user snippets complete in insert mode |
@@ -30,7 +30,7 @@ and a program that embeds the editor does the same.
 | [`inlay`](inlay) | a language server's inlay hints |
 | [`jump`](jump) | `s` jumps to text in view by its label |
 | [`lens`](lens) | a language server's code lenses above their lines, and `grx` runs one |
-| [`links`](links) | `gx` opens the link or file under the cursor, `gf` the file |
+| [`links`](links) | `gx` opens the link or file under the cursor, `gf` the file, and `<C-w>f` the file in a split |
 | [`lists`](lists) | `:buffers`, `:marks`, `:jumps`, `:changes`, `:registers` and `:messages` |
 | [`lsp`](lsp) | diagnostics, hover, definitions, references, symbols, rename, code actions, call and type hierarchies and the `:lsp` panel |
 | [`markdown`](markdown) | a markdown file draws as it reads, with `markdown.enabled` on |

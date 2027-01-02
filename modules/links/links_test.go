@@ -56,8 +56,12 @@ func TestB301File(t *testing.T) {
 	if line := e.Text().LineOf(e.Cursor()); line != 1 {
 		t.Errorf("gf went to line %d of other.txt, want 2", line+1)
 	}
+	// <C-w>f opens it in a split.
+	editortest.Feed(e, "<C-o><C-w>f")
+	editortest.Settle(t, e, func() bool { return len(e.Windows()) == 2 })
+	editortest.Feed(e, ":q<CR>")
 	// A markdown link opens its destination.
-	editortest.Feed(e, "<C-o>f[gf")
+	editortest.Feed(e, "f[gf")
 	editortest.Settle(t, e, func() bool { return strings.HasSuffix(e.Windows()[0].Name, filepath.Join("sub", "d.md")) })
 	// A word that names no file says so.
 	editortest.Feed(e, "<C-o>$gf")

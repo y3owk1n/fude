@@ -171,6 +171,11 @@ lowest number. The count does nothing.
 `]B` by default. Shows the last buffer being edited, the one with the
 highest number. The count does nothing.
 
+## <Plug>(buffers.alternate_split)
+
+`<C-w>^` by default. Shows the buffer the window showed before in a split,
+or buffer n with a count, as `<C-^>` does in the window itself.
+
 ## <Plug>(debug.break)
 
 Puts a breakpoint on the cursor's line, or takes off the one there, as
@@ -657,6 +662,11 @@ as `<Plug>(links.open)` finds it.
 - `~/` names the home folder.
 - With no such file, the message says "no file named" it.
 
+## <Plug>(links.file_split)
+
+`<C-w>f` by default. Opens the file under the cursor in a split, as `gf`
+opens it in the window.
+
 ## <Plug>(lsp.hover)
 
 `K` runs it. Asks the buffer's language servers about the symbol under
@@ -678,6 +688,12 @@ opening its file when it is another.
 - It is mapped with or without a server, and without one it says "no
   language server".
 - With nothing found it says "no definition found".
+
+## <Plug>(lsp.definition_split)
+
+`<C-w>]` runs it. Shows the definition of the symbol under the cursor in a
+split, as `<C-]>` goes to it in the window. Several definitions show as a
+list of places instead.
 
 ## <Plug>(lsp.declaration)
 

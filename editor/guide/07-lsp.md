@@ -100,7 +100,8 @@ workspaceFolder = { uri = "{root_uri}", name = "{root_name}" }
 ## Using a server
 
 - `K` shows what the server says of the name under the cursor.
-- `<C-]>` goes to its definition, and `<C-o>` comes back.
+- `<C-]>` goes to its definition, and `<C-o>` comes back. `<C-w>]` shows it
+  in a split.
 - `grr` lists references, `gri` implementations, `grt` the type
   definition and `gO` the file's symbols. `<CR>` on a line of the list
   goes there.

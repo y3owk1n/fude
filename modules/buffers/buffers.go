@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/y3owk1n/fude/api"
+	splits "github.com/y3owk1n/fude/internal/split"
 )
 
 // What buffers registers, by the ids Call runs them by.
@@ -28,6 +29,7 @@ const (
 	prevKey
 	first
 	last
+	altSplit
 )
 
 // Module is buffers.
@@ -52,6 +54,7 @@ func (m *Module) Registered() []api.Registration {
 		{Kind: api.Plug, Name: "prev", Keys: "[b", Help: "shows the buffer before, n buffers back with a count", ID: prevKey},
 		{Kind: api.Plug, Name: "first", Keys: "[B", Help: "shows the first buffer", ID: first},
 		{Kind: api.Plug, Name: "last", Keys: "]B", Help: "shows the last buffer", ID: last},
+		{Kind: api.Plug, Name: "alternate_split", Keys: "<C-w>^", Help: "shows the buffer shown before in a split, or buffer n with a count", ID: altSplit},
 	}
 }
 
@@ -80,6 +83,16 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 			return api.Result{Jump: &api.Jump{Buffer: b}}, nil
 		}
 		return api.Result{}, nil
+	case altSplit:
+		name := "#"
+		if args[1] > 0 {
+			name = strconv.Itoa(args[1])
+		}
+		b, msg := find(s, name)
+		if b == 0 {
+			return api.Result{Error: msg}, nil
+		}
+		return api.Result{Jump: &api.Jump{Buffer: b, Where: splits.Way(s, false)}}, nil
 	case empty:
 		return api.Result{Scratch: &api.Scratch{}}, nil
 	case update:
