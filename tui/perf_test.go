@@ -276,6 +276,10 @@ capabilities = ["buffer.read", "ui"]
 	}
 }
 
+// anyWord has the letters of each word typed in order, so the menu keeps
+// every item.
+var anyWord = strings.Repeat("abcdefghijklmnopqrstuvwxyz", 20)
+
 // A scroll's frame shows everything fude's modules draw for the window's
 // new view under 5ms at p99, from the key's arrival, on the full setup's
 // 10MB of real Go in a git repository with every module fude adds: the
@@ -406,7 +410,7 @@ func TestPerfServer(t *testing.T) {
 		case "textDocument/completion":
 			var items []any
 			for i := range perfItems {
-				items = append(items, map[string]any{"label": fmt.Sprintf("item%03d", i), "kind": 3, "detail": "func()"})
+				items = append(items, map[string]any{"label": fmt.Sprintf("item%03d", i), "kind": 3, "detail": "func()", "filterText": anyWord})
 			}
 			send(map[string]any{"id": m.ID, "result": map[string]any{"isIncomplete": true, "items": items}})
 		case "exit":

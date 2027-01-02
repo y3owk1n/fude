@@ -136,6 +136,8 @@ In insert mode:
 - `<C-n>` and `<C-p>` select one and `<C-y>` takes it. With no menu,
   `<C-n>` and `<C-p>` complete the word from the open buffers' words.
 - A completion that needs an import adds it, in the insert's undo step.
+- The menu lists the items that match the word typed. A dim note after an
+  item says where it comes from, such as its package.
 - `<C-s>` shows the signature of the call being typed.
 - A server that formats as you type, such as after `}`, does so as part
   of the insert's undo step.

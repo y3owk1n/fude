@@ -465,8 +465,9 @@ func capabilities() map[string]any {
 			},
 			"codeLens":      m{},
 			"colorProvider": m{},
-			"completion": m{"completionItem": m{
-				"snippetSupport": true, "documentationFormat": markup,
+			"completion": m{"contextSupport": true, "completionItem": m{
+				"snippetSupport": true, "documentationFormat": markup, "insertReplaceSupport": true, "labelDetailsSupport": true,
+				"preselectSupport": true, "tagSupport": m{"valueSet": []int{1}},
 				"resolveSupport": m{"properties": []string{"documentation", "detail", "additionalTextEdits"}},
 			}},
 			"declaration":        links(),

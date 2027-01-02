@@ -1873,6 +1873,11 @@ Inline code, bold, italic, headings and links lose their markers and keep
 their styles as spans, and a line of `---` draws as a rule across the
 float's box. A full markdown grammar comes only if servers start sending more.
 
+The editor filters and orders the items, since a server may send all it
+has and leave that to the client (B624). It matches the word typed
+against each item's `filterText`, puts those that start with it first,
+and keeps `sortText`'s order for the rest.
+
 Completion works as Neovim's does with the same items. In insert mode,
 `<C-x><C-o>` asks the server, and the other sources `completion_sources`
 names, what may go at the cursor (N8). When the answer comes, fude puts
