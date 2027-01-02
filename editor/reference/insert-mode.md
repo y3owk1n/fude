@@ -174,6 +174,9 @@ left the cursor.
 
 - The cursor does not move left first, and after `$` it stays past the
   line's last character, ready to type.
+- A cursor at the line's end stays there after a command that only changes
+  text, such as `<C-o>~`.
+- A command line, opened with `<C-o>:`, counts as the one command.
 - A command that starts insert mode itself ends this.
 - From visual mode it comes back when the selection ends.
 
@@ -198,6 +201,7 @@ nothing.
 - `<C-r>+` types the clipboard.
 - `<C-r>%` types the file's name.
 - `<C-r>/` types the last search.
+- `<C-r><C-r>`, `<C-r><C-o>` and `<C-r><C-p>` before the name do the same.
 
 ```keys
 "|ab" "yiwA <C-r>\"" "ab ab|"

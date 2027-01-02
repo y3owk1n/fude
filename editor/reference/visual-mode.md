@@ -495,11 +495,12 @@ or leaves visual mode when the selection is already of characters.
 
 ## X
 
-Deletes the selected lines whole, whatever the kind of selection.
+Deletes the whole of each selected line. In a block selection it deletes
+only the block.
 
 ```keys
 "a|b\ncd\nef" "vjX" "e|f"
-"|abc\nabc" "<C-v>jX" "|"
+"|abc\nabc" "<C-v>jX" "|bc\nbc"
 ```
 
 ## x
@@ -512,8 +513,9 @@ Deletes the selection. The same as `d`.
 
 ## Y
 
-Yanks the selected lines whole, whatever the kind of selection, and puts
-the cursor at the start of the first one.
+Yanks the whole of each selected line. In a block selection it yanks only
+the block. The cursor goes to the start of the first line, or to the block's
+first corner.
 
 ```keys
 "a|b\ncd" "vYjp" "ab\ncd\n|ab"

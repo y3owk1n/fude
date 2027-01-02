@@ -32,11 +32,19 @@ type register struct {
 // the keys typed for it.
 func (m *Machine) operate(op string, reg rune, cmd string, count int, label string) error {
 	m.operated = true
-	t, c := m.h.Text(), m.h.Cursor()
+	t, c, forced := m.h.Text(), m.h.Cursor(), m.force != ""
+	_, host := m.objects[cmd]
 	r, ok := m.span(t, c, op, cmd, count)
 	if !ok {
 		m.beep = true
 		return nil
+	}
+	if op == "d" && !forced && !host && !r.lines && !r.block {
+		// A delete across lines that leaves only blanks takes whole lines.
+		s, e := LineStart(t, r.start), LineEnd(t, r.end)
+		if s != LineStart(t, r.end) && firstNonBlank(t, s, r.start) == r.start && firstNonBlank(t, r.end, e) == e {
+			r = region{start: s, end: e, lines: true, adjusted: true}
+		}
 	}
 	return m.act(op, reg, label, r)
 }
@@ -297,6 +305,8 @@ func (m *Machine) act(op string, reg rune, label string, r region) error {
 		m.h.SetCursor(firstNonBlank(t, s, LineEnd(t, s)))
 	case lines:
 		m.h.SetCursor(m.atGoal(t, s, col))
+	case m.oneshot:
+		m.h.SetCursor(start) // <C-o>D types on past the end
 	default:
 		m.h.SetCursor(clamp(t, start))
 	}

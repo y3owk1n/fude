@@ -72,7 +72,8 @@ The parentheses around the cursor and the text inside, or the n-th pair
 out.
 
 - A `(` under the cursor counts as the first.
-- Off any pair, it takes the first pair after the cursor on its line.
+- Off any pair, it takes the first pair after the cursor, on its line or
+  one below.
 - It may span lines.
 - `a)` is the same.
 
@@ -233,12 +234,14 @@ found as `a(` finds them.
 
 - When the `(` ends its line and the `)` starts its own, it takes the
   whole lines between them, linewise.
+- When only the `)` starts its line, the inside ends on the line before.
 - `i)` is the same.
 
 ```keys
 "f(a, |b)" "di(" "f(|)"
 "f(a, (|b))" "d2i(" "f(|)"
 "f(\n  a,\n  |b\n)" "di(" "f(\n|)"
+"f(|a,\n  b\n)" "di(" "f|(\n)"
 ```
 
 ## i<

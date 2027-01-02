@@ -74,6 +74,11 @@
 "|ab\ncd" "dVl" "|cd"
 "|ab\ncd" "d<C-v>j" "|b\nd"
 "|abc def" "dve" "|c def"
+"foo |bar\n  baz" "2dw" "foo| "
+"  |foo\n  bar\nbaz" "d/baz<CR>" "|baz"
+"x\n  |foo(a,\n  b)\ny" "d%" "x\n|y"
+"  |foo\nbar\nbaz" "dvj" "  |r\nbaz"
+"|foo\n\n\nbar" "2dw" "|\nbar"
 
 # B12
 "a\nb|cd\ne" "dd" "a\n|e"
@@ -146,6 +151,13 @@
 "<a><b>x|y</b></a>" "vititd" "<a>|</a>"
 "|a\nb\n\nc\nd" "vipipd" "|c\nd"
 "|a\nb\n\nc\nd" "vipipipd" "|"
+"|a\nf(b)" "di(" "a\nf(|)"
+"f(|a,\n  b\n)" "di(" "f|(\n)"
+"f(|a,\n  b\n)" "ci(x<Esc>" "f(|x\n)"
+"f(\n  |a\n)" "di(" "f(\n|)"
+"x\n  |(a\n  b)\ny" "da(" "x\n|y"
+"x\n  <p>|a\n  </p>\ny" "dat" "x\n|y"
+"x\n  {|a\n  b}\ny" "diB" "x\n  {|}\ny"
 
 # B14
 "x|yz" "\"ayl\"Ayl\"ap" "xyy|yz"
@@ -183,6 +195,11 @@
 "|foo bar" "cwX<Esc>w." "X |X"
 "|a" "yyp." "a\na\n|a"
 "|a b" "\"adw\"bdw.." "|"
+"|a\nb\nc" "dddd\"1p." "c\nb\n|a"
+"|a b c d\na b c d" "vly$p." "a b c da a| \na b c d"
+"|abcdef\nabcdef" "v2ldj0." "def\n|def"
+"|a b c\na b c" "ve\"xdj0." " c\n| c"
+"|ab\ncd\nef" "\"_dd." "|ef"
 
 # B17
 "|a\nb\nc" "qaA!<Esc>jq@a@@" "a!\nb!\nc|!"
@@ -233,6 +250,9 @@
 "|abc\nabc" "l<C-v>jrx" "a|xc\naxc"
 "|abc\nabc" "l<C-v>j~" "a|Bc\naBc"
 "|abc\nabc" "l<C-v>jD" "|a\na"
+"a|bcd\nabcd" "<C-v>jlX" "a|d\nad"
+"a|bcd\nabcd" "<C-v>jlYP" "a|bcbcd\nabcbcd"
+"a|bcd\nabcd" "vX" "a|bcd"
 
 # B19
 "foo |bar" "d<Esc>w" "foo ba|r"
@@ -366,6 +386,9 @@
 "a|bc" "g??" "|nop"
 "a|bc" "g?g?" "|nop"
 "|abc" "vlg?" "|noc"
+"|\n\na" "3J" "|a"
+"|a\n\nb" "3J" "a| b"
+"a| \n  b\n)" "3J" "a b|)"
 
 # B26
 "x 4|1 y" "<C-a>" "x 4|2 y"
@@ -472,6 +495,14 @@
 "xy\nab|c" "i<C-y><Esc>" "xy\na|bc"
 "|abc" "ix<Insert>y<Esc>" "x|ybc"
 "a|b" "<Insert>x<Esc>" "a|xb"
+"|abc" "A<C-o>hX<Esc>" "a|Xbc"
+"|abc" "A<C-o>DX<Esc>" "ab|X"
+"ab|c" "i<C-o>DX<Esc>" "ab|X"
+"|abc" "A<C-o>~X<Esc>" "abC|X"
+"|abc" "A<C-o>:s/b/x/<CR>Y<Esc>" "|Yaxc"
+"|abc" "yiwA<C-r><C-r>\"<Esc>" "abcab|c"
+"|abc" "yiwA<C-r><C-o>\"<Esc>" "abcab|c"
+"|abcdefgh" "3Rxy<Esc>" "xyxyx|ygh"
 
 # B85
 "|ab\ncd" "vl<Esc>jgvd" "|\ncd"

@@ -369,8 +369,9 @@ func quote(t Text, c int, q byte, withQuotes, around bool) (int, int, bool) {
 }
 
 // block selects the n-th pair of open and close around c, or the first pair
-// after c on its line. If the open bracket ends its line and the close
-// bracket starts its line, the inside is the whole lines between them.
+// that opens after c. If the close bracket starts its line, the inside ends
+// on the line before, and if the open one ends its line too, it is the whole
+// lines between them.
 func block(t Text, c, n int, open, close byte, around bool) (region, bool) {
 	o, k := c, n
 	if at(t, c) == open {
@@ -380,11 +381,9 @@ func block(t Text, c, n int, open, close byte, around bool) (region, bool) {
 		o = outer(t, c, k, open, close)
 	}
 	if o < 0 {
-		i := strings.IndexByte(t.Slice(c, LineEnd(t, c)), open)
-		if i < 0 {
+		if o = ahead(t, c, open); o < 0 {
 			return region{}, false
 		}
-		o = c + i
 	}
 	cl := closer(t, o, open, close)
 	if cl < 0 {
@@ -393,11 +392,27 @@ func block(t Text, c, n int, open, close byte, around bool) (region, bool) {
 	if around {
 		return region{start: o, end: cl + 1}, true
 	}
-	if at(t, o+1) == '\n' && firstNonBlank(t, LineStart(t, cl), cl) == cl && o+2 <= cl {
-		end := LineStart(t, cl) - 1
-		return region{start: o + 2, end: end, lines: true}, end >= o+2
+	if ls := LineStart(t, cl); ls > o && firstNonBlank(t, ls, cl) == cl {
+		if at(t, o+1) == '\n' {
+			return region{start: o + 2, end: ls - 1, lines: true}, ls-1 >= o+2
+		}
+		cl = ls - 1
 	}
 	return region{start: o + 1, end: cl}, true
+}
+
+// ahead returns the first b at or after c, or -1.
+func ahead(t Text, c int, b byte) int {
+	for {
+		le := LineEnd(t, c)
+		if i := strings.IndexByte(t.Slice(c, le), b); i >= 0 {
+			return c + i
+		}
+		if le == t.Len() {
+			return -1
+		}
+		c = le + 1
+	}
 }
 
 // closer returns the close that pairs with the open at o, or -1.

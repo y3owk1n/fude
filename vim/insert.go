@@ -30,6 +30,10 @@ func (m *Machine) insert(k Key) error {
 		return nil
 	}
 	if m.pending == "<C-r>" {
+		if k == "<C-r>" || k == "<C-o>" || k == "<C-p>" {
+			// These ask for the text as it is, which <C-r> types already.
+			return nil
+		}
 		m.pending = ""
 		name, _ := utf8.DecodeRuneInString(string(k))
 		if !k.isChar() {
@@ -241,7 +245,7 @@ var inserts = map[string]insertKey{
 	}},
 	"<C-o>": {"runs one normal mode command, then comes back", func(m *Machine, _ Text, _ int, _ Key) error {
 		m.h.EndGroup()
-		m.mode, m.oneshot, m.armed = Normal, true, false
+		m.mode, m.oneshot, m.armed, m.ended = Normal, true, false, m.endedLine()
 		return nil
 	}},
 	"<C-t>": {"indents the line", indentKey},
@@ -286,6 +290,23 @@ func eraseBack(m *Machine, t Text, c int, k Key) error {
 	}
 	m.insStart = min(m.insStart, p)
 	return m.erase(p)
+}
+
+// endedLine is the line whose end the cursor is at, or -1.
+func (m *Machine) endedLine() int {
+	if t, c := m.h.Text(), m.h.Cursor(); c == LineEnd(t, c) {
+		return t.LineOf(c)
+	}
+	return -1
+}
+
+// pastEnd moves the cursor off the last character of the line <C-o> was
+// typed at the end of, back to that end.
+func (m *Machine) pastEnd() {
+	t, c := m.h.Text(), m.h.Cursor()
+	if end := LineEnd(t, c); m.ended == t.LineOf(c) && next(t, c, end) == end {
+		m.h.SetCursor(end)
+	}
 }
 
 // indentKey is <C-t> and <C-d>.
@@ -585,7 +606,15 @@ func leaveInsert(m *Machine, _ Text, _ int, k Key) error {
 	if n := m.insCount; n > 1 && k == "<Esc>" && m.blockInsert == nil {
 		m.insCount = 0
 		t, c := m.h.Text(), m.h.Cursor()
-		typed := t.Slice(m.insStart, c)
+		typed := t.Slice(min(m.insStart, c), c)
+		if m.mode == Replace {
+			for _, r := range strings.Repeat(typed, n-1) {
+				if err := m.overwrite(string(r)); err != nil {
+					return err
+				}
+			}
+			typed = ""
+		}
 		if m.label == "o" || m.label == "O" {
 			typed = "\n" + t.Slice(LineStart(t, c), c)
 		}
