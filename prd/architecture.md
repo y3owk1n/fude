@@ -699,8 +699,11 @@ text hash, and a clean close adds a `close` record. On open:
   (B33).
 - If nodes follow that save and no close does, fude offers them back with
   `:recover` (B34). This replaces swap files.
-- If the disk text matches neither, fude renames the log with a timestamp
-  and starts a new one.
+- If the disk text matches an earlier save, the timeline loads at that save.
+- If it matches none, another program changed the file. The timeline loads at
+  the last save, from the compressed copy of that text kept beside the log,
+  and the change is applied as a node, line by line (B635). With no copy, or
+  a text over 1MB, fude deletes the log and starts a new one.
 
 ## Events
 

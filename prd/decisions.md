@@ -1536,13 +1536,13 @@ or by tree-sitter queries.
 
 ### N41. A timeline log goes 30 days after its last change
 
-fude deletes a file's timeline log when the file changed outside fude, and
-at start the logs no session has written for 30 days (B382). Closing a
+At start fude deletes the timeline logs no session has written for 30 days,
+then the oldest until the logs and copies fit in 50MB (B382). Closing a
 file writes to its log, so a file opened in that time keeps its timeline.
 Neovim's `undodir` keeps every undo file until the user deletes it. Why:
-fude kept one log for every file ever opened, and one more each time a file
-changed outside fude, and nothing removed them. The user chose on 2026-10-20 to
-drop the logs nothing reads and those of files left alone for 30 days.
+fude kept one log for every file ever opened, and nothing removed them. The
+user chose on 2026-10-20 to drop the logs of files left alone for 30 days,
+and asked on 2027-01-03 for a bound on the space they take.
 
 ### N42. A lone Esc waits 10ms
 
@@ -1918,3 +1918,24 @@ it changed. A whole-text fold would fold everything after each key, and
 `Text` has no version to tell when to fold again. The literal search
 reads the host's bytes, so a fold sends every pattern through the
 regexp.
+
+## D81. A change made outside fude joins the timeline
+
+Until 2027-01-03 fude deleted a file's timeline log when the file changed
+outside fude, so every `git checkout` and `git pull` lost the history of the
+files it touched. Neovim drops its undo file then too. fude now adds the
+change as one node (B635).
+
+The log holds only edits and hashes, so fude needs the last saved text to
+know what changed. It keeps one compressed copy beside each log, which took 4
+to 14KB for source files of 14 to 45KB. The copy puts the whole text of an
+edited file in fude's state folder, readable by its owner only, where the log
+held only the text that changed.
+
+The change is stored as a line diff, and not as one edit from the first
+difference to the last, so a range can be followed back through it.
+
+A line diff of two texts that share little took memory that grew with the
+square of their lines, 251MB for 2,000 of them. It now gives up after 4,000
+lines removed and added, which takes 64MB, and replaces everything between
+the first difference and the last.

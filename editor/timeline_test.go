@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/y3owk1n/fude/editor"
 	"github.com/y3owk1n/fude/editor/editortest"
 	"github.com/y3owk1n/fude/modules/format"
 	timelinemod "github.com/y3owk1n/fude/modules/timeline"
@@ -79,15 +80,83 @@ func TestB33TimelineAcrossSessions(t *testing.T) {
 	if text(e) != "one" {
 		t.Errorf("undo past the restart left %q, want one", text(e))
 	}
+}
 
-	// A file changed outside fude starts a new timeline.
-	if err := os.WriteFile(path, []byte("other"), 0o644); err != nil {
-		t.Fatal(err)
+// B635
+func TestB635TimelineAcrossOutsideChanges(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	path := filepath.Join(t.TempDir(), "f")
+	change(t, path, "one\ntwo\nthree\n")
+	feed(open(t, path), "A mine<Esc>:w<CR>:q<CR>")
+	const mine, theirs = "one mine\ntwo\nthree", "zero\none mine\ntwo\n3"
+	listed := func(e *editor.Session) []string {
+		t.Helper()
+		feed(e, ":timeline<CR>")
+		lines := strings.Split(text(e), "\n")
+		feed(e, ":q<CR>")
+		return lines
 	}
+
+	// Another program changes the file while fude is closed.
+	change(t, path, theirs+"\n")
+	e := open(t, path)
+	e.Use(timelinemod.New())
+	if text(e) != theirs || !strings.Contains(e.Message(), "changed outside fude") {
+		t.Fatalf("opened %q and said %q, want the disk text and that it changed", text(e), e.Message())
+	}
+	if lines := listed(e); len(lines) != 3 || !strings.HasPrefix(lines[2], "* 2") || !strings.Contains(lines[2], "changed outside fude") {
+		t.Errorf(":timeline listed %q, want the outside change as state 2", lines)
+	}
+	if feed(e, "u"); text(e) != mine {
+		t.Errorf("undoing the outside change left %q, want %q", text(e), mine)
+	}
+	if feed(e, "u"); text(e) != "one\ntwo\nthree" {
+		t.Errorf("undoing the change before it left %q", text(e))
+	}
+	feed(e, "<C-r><C-r>")
+
+	// Going back and forth between texts fude knows adds no state, in a
+	// session and between two.
+	for range 2 {
+		for _, want := range []string{mine, theirs} {
+			editortest.Quiet(t, e)
+			change(t, path, want+"\n")
+			if e.Focus(); text(e) != want {
+				t.Fatalf("focus left %q, want %q", text(e), want)
+			}
+		}
+	}
+	feed(e, ":q<CR>")
+	change(t, path, mine+"\n")
 	e = open(t, path)
-	feed(e, ":timeline<CR>")
-	if lines := strings.Split(text(e), "\n"); len(lines) != 1 {
-		t.Errorf("after an outside change, :timeline listed %q, want only the start", lines)
+	e.Use(timelinemod.New())
+	if lines := listed(e); text(e) != mine || len(lines) != 3 || !strings.HasPrefix(lines[1], "* 1") {
+		t.Errorf("back at a known text, :timeline listed %q, want three states at 1", lines)
+	}
+
+	// Changes a crash left unsaved outlive an outside change.
+	feed(e, "A lost<Esc>")
+	editortest.Quiet(t, e)
+	change(t, path, "new\n")
+	e = open(t, path)
+	e.Use(timelinemod.New())
+	if feed(e, ":recover<CR>"); text(e) != "one mine lost\ntwo\nthree" {
+		t.Errorf(":recover after an outside change left %q", text(e))
+	}
+
+	// A text over 1MB has no copy, so its timeline goes.
+	feed(e, "o")
+	e.Paste(strings.Repeat("x", 1<<20))
+	feed(e, "<Esc>:w<CR>:q<CR>")
+	change(t, path, "small\n")
+	e = open(t, path)
+	editortest.Quiet(t, e)
+	if left, err := os.ReadDir(filepath.Join(state, "fude", "timeline")); err != nil || len(left) != 0 {
+		t.Errorf("after a change to a file over 1MB, fude keeps %v, %v, want nothing", left, err)
+	}
+	if feed(e, "u"); text(e) != "small" {
+		t.Errorf("undo left %q, want nothing to undo", text(e))
 	}
 }
 
@@ -169,43 +238,45 @@ func TestB382TimelineLogsGo(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
 	dir := filepath.Join(state, "fude", "timeline")
-	path := filepath.Join(t.TempDir(), "f")
-	if err := os.WriteFile(path, []byte("one"), 0o644); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	feed(open(t, path), "A two<Esc>:w<CR>:q<CR>")
-
-	// The file changes outside fude, so opening it deletes its log.
-	if err := os.WriteFile(path, []byte("three"), 0o644); err != nil {
-		t.Fatal(err)
+	// Each log's age in days and its size. One goes 30 days after its last
+	// write, and the oldest go while all take over 50MB.
+	logs := []struct {
+		name string
+		days int
+		size int64
+		kept bool
+	}{
+		{"month", 31, 10, false}, {"week", 7, 30 << 20, false}, {"day", 1, 30 << 20, true}, {"today", 0, 10, true},
 	}
-	e := open(t, path)
-	editortest.Quiet(t, e)
-	if logs, err := os.ReadDir(dir); err != nil || len(logs) != 0 {
-		t.Fatalf("after the file changed, the logs are %v, %v, want none", logs, err)
-	}
-	if feed(e, "u"); text(e) != "three" {
-		t.Errorf("undo after the file changed left %q, want nothing to undo", text(e))
-	}
-
-	// A log no session wrote for 30 days goes when fude starts.
-	old, recent := filepath.Join(dir, "old.log"), filepath.Join(dir, "recent.log")
-	for _, log := range []string{old, recent} {
-		if err := os.WriteFile(log, []byte("{}\n"), 0o600); err != nil {
-			t.Fatal(err)
+	for _, l := range logs {
+		for _, ext := range []string{".log", ".gz"} {
+			path := filepath.Join(dir, l.name+ext)
+			change(t, path, "")
+			if err := os.Truncate(path, l.size/2); err != nil {
+				t.Fatal(err)
+			}
+			at := time.Now().Add(-time.Duration(l.days) * 24 * time.Hour)
+			if err := os.Chtimes(path, at, at); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
-	month := time.Now().Add(-31 * 24 * time.Hour)
-	if err := os.Chtimes(old, month, month); err != nil {
-		t.Fatal(err)
-	}
+	e := open(t, filepath.Join(t.TempDir(), "f"))
 	e.Load()
-	editortest.Settle(t, e, func() bool {
-		_, err := os.Stat(old)
+	gone := func(name string) bool {
+		_, err := os.Stat(filepath.Join(dir, name))
 		return errors.Is(err, fs.ErrNotExist)
+	}
+	editortest.Settle(t, e, func() bool {
+		return gone("month.log") && gone("month.gz") && gone("week.log") && gone("week.gz")
 	})
-	if _, err := os.Stat(recent); err != nil {
-		t.Errorf("a log written today went: %v", err)
+	for _, l := range logs {
+		if l.kept && (gone(l.name+".log") || gone(l.name+".gz")) {
+			t.Errorf("the log written %d days ago went", l.days)
+		}
 	}
 }
 

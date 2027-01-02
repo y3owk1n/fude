@@ -17,7 +17,8 @@ type Op struct {
 
 // Lines returns the shortest edit script turning lines a into lines b,
 // by Myers' algorithm. The lines both start and end with are kept, and only
-// those between are searched, so a small change to a long text is cheap.
+// those between are searched, so a small change to a long text is cheap. When
+// more than most lines differ, it replaces all of those between.
 func Lines(a, b []string) []Op {
 	pre := 0
 	for pre < len(a) && pre < len(b) && a[pre] == b[pre] {
@@ -38,43 +39,55 @@ func Lines(a, b []string) []Op {
 	return ops
 }
 
+// most is how many lines myers removes and adds before it gives up. What it
+// keeps to walk back grows with the square, to 64MB here.
+const most = 4000
+
 // myers returns the shortest edit script turning lines a into lines b.
 func myers(a, b []string) []Op {
 	n, m := len(a), len(b)
 	off := n + m + 1
-	v := make([]int, 2*off+1)
-	var trace [][]int
-	for d := 0; d <= n+m; d++ {
-		trace = append(trace, slices.Clone(v))
+	v := make([]int32, 2*off+1)
+	var trace [][]int32
+	for d := 0; d <= min(n+m, most); d++ {
+		// Only the diagonals this round reads, from -d-1 to d+1.
+		trace = append(trace, slices.Clone(v[off-d-1:off+d+2]))
 		for k := -d; k <= d; k += 2 {
-			x := v[off+k-1] + 1
+			x := int(v[off+k-1]) + 1
 			if k == -d || k != d && v[off+k-1] < v[off+k+1] {
-				x = v[off+k+1]
+				x = int(v[off+k+1])
 			}
 			y := x - k
 			for x < n && y < m && a[x] == b[y] {
 				x, y = x+1, y+1
 			}
-			v[off+k] = x
+			v[off+k] = int32(x)
 			if x >= n && y >= m {
-				return backtrack(trace, a, b, off)
+				return backtrack(trace, a, b)
 			}
 		}
 	}
-	return nil
+	ops := make([]Op, 0, n+m)
+	for _, l := range a {
+		ops = append(ops, Op{'-', l})
+	}
+	for _, l := range b {
+		ops = append(ops, Op{'+', l})
+	}
+	return ops
 }
 
 // backtrack walks Lines's trace back from the end to list the ops.
-func backtrack(trace [][]int, a, b []string, off int) []Op {
+func backtrack(trace [][]int32, a, b []string) []Op {
 	var ops []Op
 	x, y := len(a), len(b)
 	for d := len(trace) - 1; d > 0; d-- {
-		v, k := trace[d], x-y
+		v, k, off := trace[d], x-y, d+1
 		pk := k - 1
 		if k == -d || k != d && v[off+k-1] < v[off+k+1] {
 			pk = k + 1
 		}
-		px := v[off+pk]
+		px := int(v[off+pk])
 		py := px - pk
 		for x > px && y > py {
 			ops = append(ops, Op{' ', a[x-1]})

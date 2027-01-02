@@ -50,7 +50,7 @@ func (e *Session) screenPanel(b *buffer, p api.Panel) {
 	if p.Update || e.win.buf != b {
 		return
 	}
-	s, _, err := openBuffer(e.newID(!p.Unnumbered), "")
+	s, _, err := e.openBuffer(e.newID(!p.Unnumbered), "")
 	if err == nil {
 		t := s.text.Snapshot()
 		err = s.text.Apply(kernel.Transaction{Base: t.Version(), Edits: []kernel.Edit{{Text: p.Text}}})

@@ -547,7 +547,7 @@ func (e *Session) addAs(path string, numbered bool) (string, error) {
 	} else {
 		id, blank = e.nextID()
 	}
-	b, msg, err := openBuffer(id, path)
+	b, msg, err := e.openBuffer(id, path)
 	if err != nil {
 		return "", err
 	}

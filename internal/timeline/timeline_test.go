@@ -35,12 +35,9 @@ func TestLogKeepsTheTimelineAndTheUnsavedEdit(t *testing.T) {
 	if len(l.Nodes) != 2 || l.Unsaved != b.Head() || len(l.Saves) != 1 {
 		t.Errorf("reopened with %d nodes, unsaved %v and %d saves, want 2, the head and 1", len(l.Nodes), l.Unsaved, len(l.Saves))
 	}
-	// Text that no longer matches starts a new log.
-	log, l, err = timeline.Open(path, "other")
-	if err != nil || len(l.Nodes) != 0 {
-		t.Errorf("a changed text reopened with %d nodes and %v", len(l.Nodes), err)
-	}
-	for log.Busy() {
-		runtime.Gosched()
+	// Text fude never saved comes with the last save, to add it to.
+	_, l, err = timeline.Open(path, "other")
+	if err != nil || len(l.Nodes) != 2 || l.Text != "ab" || !l.Outside {
+		t.Errorf("a changed text reopened with %d nodes, %q, %v and %v, want 2, ab and true", len(l.Nodes), l.Text, l.Outside, err)
 	}
 }
