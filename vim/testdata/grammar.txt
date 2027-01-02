@@ -661,3 +661,13 @@
 "|ab\ncd\nef" ":s/b\\n/-/<CR>" "|a-cd\nef"
 "|ab\ncd\nef" ":%s/\\n/-/<CR>" "|ab-cd-ef"
 "|a" ":s/b/x/e|s/a/y/<CR>" "|y"
+
+# B630
+"x\na\n|a\nb\na" ":uniq<CR>" "|x\na\nb\na"
+"|a\nA\na" ":uniq<CR>" "|a\nA\na"
+"|a\nA\na" ":uniq i<CR>" "|a"
+"|a\na\nb" ":uniq u<CR>" "|b"
+"|a\na\nb" ":uniq!<CR>" "|a"
+"x\na\n|a" ":2,$uniq u<CR>" "|x"
+"|1 a\n2 a\n2 b" ":uniq /\\d/<CR>" "|1 a\n2 b"
+"|1 a\n2 a\n2 b" ":uniq r /\\d/<CR>" "|1 a\n2 a"

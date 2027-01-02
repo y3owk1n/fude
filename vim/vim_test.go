@@ -1426,3 +1426,6 @@ func TestB609HostGoal(t *testing.T) {
 		t.Errorf("<C-v>jl selected %v on its lines, want [[1 2] [8 10]]", sel.Lines)
 	}
 }
+
+// B630
+func TestB630Uniq(t *testing.T) { cases(t) }
