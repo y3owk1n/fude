@@ -98,7 +98,8 @@ A few more keys change text on their own:
 fude keeps every change on the file's timeline, including changes not
 yet written.
 
-- `:w` writes the buffer.
+- `:w` writes the buffer. In a folder that does not exist, it asks before
+  it creates one.
 - `:q` closes the window, and quits with the last one.
 - `:wq` writes and quits.
 - `:q!` quits without writing.

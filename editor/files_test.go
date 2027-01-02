@@ -65,11 +65,6 @@ func TestB2WriteIsAtomic(t *testing.T) {
 	if !strings.Contains(e.Message(), path) {
 		t.Fatalf("message %q does not name the path", e.Message())
 	}
-	// A write into a folder that does not exist says so.
-	missing := filepath.Join(t.TempDir(), "gone", "f")
-	if feed(e, ":w "+missing+"<CR>"); e.Message() != "write "+missing+": the folder "+filepath.Dir(missing)+" does not exist" {
-		t.Fatalf(":w into a missing folder said %q", e.Message())
-	}
 }
 
 // B3
@@ -134,6 +129,29 @@ func TestB626Encodings(t *testing.T) {
 	}
 	if feed(e, ":w<CR>y"); disk(t, path) != "→café\n" {
 		t.Errorf("y wrote %q, want UTF-8", disk(t, path))
+	}
+}
+
+// B627
+func TestB627WriteMakesFolder(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "new", "dir")
+	path := filepath.Join(dir, "f")
+	e := open(t, path)
+	feed(e, "ia<Esc>:w<CR>")
+	if want := "the folder " + dir + " does not exist, create it?"; e.Confirm() != want {
+		t.Errorf(":w asks %q, want %q", e.Confirm(), want)
+	}
+	if feed(e, "n"); e.Confirm() != "" {
+		t.Error("n left the question open")
+	} else if _, err := os.Stat(dir); err == nil {
+		t.Error("n created the folder")
+	}
+	if feed(e, ":w<CR>y"); disk(t, path) != "a\n" {
+		t.Errorf("y wrote %q", disk(t, path))
+	}
+	other := filepath.Join(dir, "more", "g")
+	if feed(e, ":w "+other+"<CR>y"); disk(t, other) != "a\n" {
+		t.Errorf(":w to a path wrote %q", disk(t, other))
 	}
 }
 
