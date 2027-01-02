@@ -21,8 +21,20 @@ type diagnostic struct {
 	message    string
 	source     string
 	code       string
+	related    []related
+	tags       []int
 	start, end int // where it was when published
 	id         int // its decoration, which moves with edits
+}
+
+// related is a place a diagnostic's server names with it, such as where a
+// name was declared before.
+type related struct {
+	Location struct {
+		URI   string    `json:"uri"`
+		Range lsp.Range `json:"range"`
+	} `json:"location"`
+	Message string `json:"message"`
 }
 
 // origin is where diagnostics came from. A server may publish some, such as
@@ -32,6 +44,10 @@ type origin struct {
 	server string
 	asked  bool
 }
+
+// tagStyles are the styles of the text a diagnostic tags, by the protocol's
+// number: 1 for text nothing uses and 2 for a deprecated name (B615).
+var tagStyles = map[int]string{1: "diagnostic.unnecessary", 2: "diagnostic.deprecated"}
 
 // severities are the styles of diagnostics, and signs their letters, by
 // the protocol's severity.
@@ -61,6 +77,8 @@ func (m *Module) published(res *api.Result, s api.Scope) {
 			Message  string          `json:"message"`
 			Source   string          `json:"source"`
 			Code     json.RawMessage `json:"code"`
+			Tags     []int           `json:"tags"`
+			Related  []related       `json:"relatedInformation"`
 		}
 		if json.Unmarshal(raw, &d) != nil {
 			continue
@@ -69,7 +87,7 @@ func (m *Module) published(res *api.Result, s api.Scope) {
 			d.Severity = 1
 		}
 		// A code is a number or a string.
-		ds = append(ds, diagnostic{raw: raw, severity: d.Severity, message: d.Message, source: d.Source, code: strings.Trim(string(d.Code), `"`), start: lsp.Offset(s.Text, d.Range.Start, enc), end: lsp.Offset(s.Text, d.Range.End, enc)})
+		ds = append(ds, diagnostic{raw: raw, severity: d.Severity, message: d.Message, source: d.Source, code: strings.Trim(string(d.Code), `"`), tags: d.Tags, related: d.Related, start: lsp.Offset(s.Text, d.Range.Start, enc), end: lsp.Offset(s.Text, d.Range.End, enc)})
 	}
 	if m.diags[buf] == nil {
 		m.diags[buf] = map[origin][]diagnostic{}
@@ -91,8 +109,9 @@ func (m *Module) detached(res *api.Result, s api.Scope, server string) {
 // letter as the sign and its message as the note, and tells of them.
 func (m *Module) redraw(res *api.Result, s api.Scope, buf string) {
 	id, _ := strconv.Atoi(buf)
+	tagged := slices.Collect(maps.Values(tagStyles))
 	for _, d := range s.Decorations() {
-		if d.Buffer == id && severities[severityOf(d.Style)] != "" {
+		if d.Buffer == id && (severityOf(d.Style) != 0 || slices.Contains(tagged, d.Style)) {
 			res.Undecorate = append(res.Undecorate, d.ID)
 		}
 	}
@@ -112,6 +131,13 @@ func (m *Module) redraw(res *api.Result, s api.Scope, buf string) {
 		note := d.message
 		if !m.notes[buf] {
 			note = ""
+		}
+		// The underline draws over a tag's style, so it comes after.
+		for _, tag := range d.tags {
+			if style := tagStyles[tag]; style != "" {
+				m.ids++
+				res.Decorate = append(res.Decorate, api.Decoration{ID: m.ids, Buffer: id, Start: d.start, End: d.end, Style: style})
+			}
 		}
 		res.Decorate = append(res.Decorate, api.Decoration{ID: d.id, Buffer: id, Start: d.start, End: d.end, Style: severities[d.severity], Sign: letters[d.severity], Note: note, Layer: 1})
 	}
@@ -189,7 +215,8 @@ func (m *Module) show(res *api.Result, s api.Scope, cursor int) {
 }
 
 // float returns the float that shows ds, each in its severity's colour with
-// its source and code.
+// its source and code, and under it the places it names, as gf reads them
+// (B615).
 func float(ds []*diagnostic) *api.Float {
 	f := &api.Float{Spans: []api.Span{}}
 	var text strings.Builder
@@ -206,6 +233,16 @@ func float(ds []*diagnostic) *api.Float {
 		if source != "" {
 			f.Spans = append(f.Spans, api.Span{Start: text.Len() + 2, End: text.Len() + 2 + len(source), Name: "comment"})
 			text.WriteString("  " + source)
+		}
+		for _, r := range d.related {
+			path, ok := lsp.Path(r.Location.URI)
+			if !ok {
+				continue
+			}
+			at := fmt.Sprintf("%s:%d:%d:", relative(path), r.Location.Range.Start.Line+1, r.Location.Range.Start.Character+1)
+			text.WriteString("\n  ")
+			f.Spans = append(f.Spans, api.Span{Start: text.Len(), End: text.Len() + len(at), Name: "markup.link"})
+			text.WriteString(at + " " + strings.Join(strings.Fields(r.Message), " "))
 		}
 	}
 	f.Text = text.String()

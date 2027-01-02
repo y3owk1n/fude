@@ -388,6 +388,10 @@ func (e *Session) result(p api.Module, b *buffer, t kernel.Snapshot, res api.Res
 	e.reveal()
 }
 
+// oneLine keeps a note on its row. A break in it would move the terminal's
+// cursor and draw the rest over other lines.
+var oneLine = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "\t", " ")
+
 // decoration is a plugin's style on a range of a buffer, kept as marks so
 // it moves with edits (B55).
 type decoration struct {
@@ -1184,7 +1188,7 @@ func (e *Session) decorate(p api.Module, b *buffer, res api.Result) []vim.Edit {
 		// A sign shows its first two characters, as the column is two wide.
 		sign := []rune(d.Sign)
 		sign = sign[:min(len(sign), 2)]
-		deco := decoration{id: d.ID, buf: on, style: d.Style, note: d.Note, sign: string(sign), layer: d.Layer, fold: d.Fold, replace: d.Replace, insert: d.Insert, cover: d.Cover, icon: d.Icon, line: d.Line, lines: d.Lines, above: d.Above, block: d.Block, image: d.Image}
+		deco := decoration{id: d.ID, buf: on, style: d.Style, note: oneLine.Replace(d.Note), sign: string(sign), layer: d.Layer, fold: d.Fold, replace: d.Replace, insert: d.Insert, cover: d.Cover, icon: d.Icon, line: d.Line, lines: d.Lines, above: d.Above, block: d.Block, image: d.Image}
 		// A fold's marks stay at their lines' starts through an insert there.
 		gravity := kernel.Right
 		if d.Fold {

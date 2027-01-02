@@ -30,6 +30,7 @@ import (
 	explorermod "github.com/y3owk1n/fude/modules/explorer"
 	"github.com/y3owk1n/fude/modules/format"
 	"github.com/y3owk1n/fude/modules/inlay"
+	"github.com/y3owk1n/fude/modules/links"
 	lspmod "github.com/y3owk1n/fude/modules/lsp"
 	"github.com/y3owk1n/fude/protocol/lsp"
 	"github.com/y3owk1n/fude/vim"
@@ -62,7 +63,8 @@ import (
 // files under its root, hears of the Go files fude renames, creates and
 // deletes, and puts a line at the top of a Go file before it is renamed.
 // With refresh it asks for three things to be asked again at once. With
-// import, banana adds an import at the top, and apricot once resolved.
+// import, banana adds an import at the top, and apricot once resolved. With
+// related, a diagnostic says where another is and that its text is unused.
 // With ask, it asks fude fake/ask when a document opens, and with note it
 // sends fude fake/note.
 // A whole text a change sends becomes the document's.
@@ -359,7 +361,13 @@ func TestFakeServer(t *testing.T) {
 				for i := 0; strings.Contains(l[i:], "bad"); i += 3 {
 					i += strings.Index(l[i:], "bad")
 					r := map[string]any{"start": map[string]int{"line": line, "character": i}, "end": map[string]int{"line": line, "character": i + 3}}
-					ds = append(ds, map[string]any{"range": r, "severity": 1, "message": "bad word", "source": "fake", "code": 7})
+					d := map[string]any{"range": r, "severity": 1, "message": "bad word", "source": "fake", "code": 7}
+					if slices.Contains(offers, "related") {
+						d["message"] = "bad word\n\there"
+						d["tags"] = []int{1}
+						d["relatedInformation"] = []any{map[string]any{"location": map[string]any{"uri": m.Params.TextDocument.URI, "range": span(0, 2, 3)}, "message": "first used here"}}
+					}
+					ds = append(ds, d)
 				}
 			}
 			if publishes {
@@ -1307,6 +1315,34 @@ func TestB613CompletionImports(t *testing.T) {
 			t.Errorf("u after %s left %q, want it undone in one step", c[0], text(e))
 		}
 	}
+}
+
+// B615
+func TestB615RelatedAndUnused(t *testing.T) {
+	t.Setenv("FUDE_FAKE_OFFER", "related")
+	e, _ := withServer(t, "ok\na bad b\n", "utf-8")
+	settle(t, e, func() bool {
+		return slices.ContainsFunc(e.Windows()[0].Decorations, func(s wire.Span) bool {
+			return s.Name == "diagnostic.unnecessary" && s.Start == 5 && s.End == 8
+		})
+	})
+	// A message of several lines keeps to its row after the line.
+	if note := e.Windows()[0].Notes[1].Text; note != "bad word  here" {
+		t.Errorf("the note after the line is %q", note)
+	}
+	feed(e, "j<C-w>d")
+	_, text := floatAt(e, "cursor")
+	if !strings.HasPrefix(text, "bad word\n\there  fake(7)\n  ") || !strings.HasSuffix(text, "a.go:1:3: first used here") {
+		t.Errorf("<C-w>d showed %q, want the related place under the diagnostic", text)
+	}
+	// gf in the float goes to the place.
+	e.Use(links.New())
+	feed(e, "<C-w>d")
+	if !floated(e) {
+		t.Fatal("<C-w>d again did not move into the float")
+	}
+	feed(e, "Gfagf")
+	settle(t, e, func() bool { return !floated(e) && e.Cursor() == 0 })
 }
 
 // B65

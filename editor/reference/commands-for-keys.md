@@ -815,9 +815,11 @@ the first.
 ## <Plug>(lsp.diagnostics)
 
 `<C-w>d` runs it. Shows every diagnostic on the cursor's line in a float,
-in full, without moving the cursor. A line with none says "no diagnostics
-on this line". It helps when `lsp.diagnostic_notes` is off, or a note is cut
-at the window's edge.
+in full, without moving the cursor. Under each are the places its server
+names with it, such as where a name was declared first. `<C-w>d` again moves
+into the float, where `gf` goes to the place under the cursor. A line with
+no diagnostic says "no diagnostics on this line". It helps when
+`lsp.diagnostic_notes` is off, or a note is cut at the window's edge.
 
 ## <Plug>(lsp.actions)
 
