@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -594,13 +595,17 @@ func (m *Machine) substitute(first, last int, pat, rep, flags string) error {
 	rep = replaceTilde(rep, m.lastRep)
 	m.lastRep = rep
 	m.lastSub.pattern, m.lastSub.rep, m.lastSub.flags = pat, rep, flags
-	m.search.typed = m.search.typed || pat != m.search.pattern
-	m.search.pattern, m.search.forward, m.hl = pat, true, true
+	search, _ := inSelection(pat)
+	m.search.typed = m.search.typed || search != m.search.pattern
+	m.search.pattern, m.search.forward, m.hl = search, true, true
 	edits, err := m.subEdits(first, LineEnd(m.h.Text(), last), pat, rep, flags)
 	if err != nil {
 		return err
 	}
 	if len(edits) == 0 {
+		if strings.Contains(flags, "e") {
+			return nil
+		}
 		return fmt.Errorf("pattern not found: %s", pat)
 	}
 	switch {
@@ -711,10 +716,56 @@ func (m *Machine) confirmKey(k Key) error {
 	return nil
 }
 
+// subFlags reads what follows a :s replacement: its flags, then a count of
+// lines, or 0.
+func subFlags(s string) (flags string, count int, err error) {
+	s = strings.ReplaceAll(s, " ", "")
+	flags = strings.TrimRight(s, "0123456789")
+	if i := strings.IndexFunc(flags, func(r rune) bool { return !strings.ContainsRune("&cegiIn", r) }); i >= 0 {
+		return "", 0, fmt.Errorf(":s has no flag %s", flags[i:])
+	}
+	if s != flags {
+		if count, err = strconv.Atoi(s[len(flags):]); err != nil {
+			return "", 0, fmt.Errorf("count of :s: %w", err)
+		}
+	}
+	return flags, count, nil
+}
+
+// inSelection cuts the \%V a :s pattern may start with, which keeps it to
+// matches that start in the last selection, and reports whether it did.
+func inSelection(pat string) (string, bool) {
+	if rest, ok := strings.CutPrefix(pat, `\v%V`); ok {
+		return `\v` + rest, true
+	}
+	return strings.CutPrefix(pat, `\%V`)
+}
+
+// lastSelection returns the text of each line the last selection covers.
+func (m *Machine) lastSelection(t Text) ([][2]int, error) {
+	a, okA := m.h.Mark('<')
+	b, okB := m.h.Mark('>')
+	if !okA || !okB || m.lastVisual == "" {
+		return nil, errors.New(`\%V needs a selection made before`)
+	}
+	m.visual = m.lastVisual
+	return m.lineRanges(t, m.selectionAt(a, b)), nil
+}
+
 // subEdits returns the edits :s with pat, rep and flags makes on the text
 // from from to to, changing nothing. Where from or to is inside a line, a
-// match there, which the rest of the line could change, is left out.
+// match there, which the rest of the line could change, is left out. A match
+// that starts there may end on the lines after it.
 func (m *Machine) subEdits(from, to int, pat, rep, flags string) ([]Edit, error) {
+	t := m.h.Text()
+	pat, selected := inSelection(pat)
+	var within [][2]int
+	if selected {
+		var err error
+		if within, err = m.lastSelection(t); err != nil {
+			return nil, err
+		}
+	}
 	src := pat
 	switch {
 	case strings.Contains(flags, "i"):
@@ -726,16 +777,28 @@ func (m *Machine) subEdits(from, to int, pat, rep, flags string) ([]Edit, error)
 	if err != nil {
 		return nil, err
 	}
-	t := m.h.Text()
-	text, g := t.Slice(from, to), strings.Contains(flags, "g")
 	ls, le := LineStart(t, from), LineEnd(t, to)
+	until := to
+	if to == le {
+		// A line more for each line break the pattern may match.
+		for range strings.Count(p.re.String(), `\n`) {
+			until = LineEnd(t, min(until+1, t.Len()))
+		}
+	}
+	text, g := t.Slice(from, until), strings.Contains(flags, "g")
 	var edits []Edit
 	end := -1 // the end of the line of the last edit
-	for _, mt := range p.all(t, from, to) {
+	for _, mt := range p.all(t, from, until) {
 		if from > ls && mt[0] == 0 || to < le && mt[1] == len(text) {
 			continue
 		}
 		s, e := p.span(mt)
+		if from+s > to {
+			break
+		}
+		if selected && !slices.ContainsFunc(within, func(r [2]int) bool { return from+s >= r[0] && from+s < r[1] }) {
+			continue
+		}
 		if from+s > end {
 			end = LineEnd(t, from+s)
 		} else if !g {
@@ -819,8 +882,8 @@ func replaceTilde(rep, last string) string {
 }
 
 // expand builds the replacement for match mt of text. & and \0 are the
-// match, \1 to \9 its groups, \u \l \U \L \E change case, \r breaks the line
-// and \t is a tab.
+// match, \1 to \9 its groups, \u \l \U \L \E change case, \r and \n break
+// the line and \t is a tab.
 func (p *pattern) expand(rep, text string, mt []int) string {
 	s, e := p.span(mt)
 	var b strings.Builder
@@ -863,7 +926,7 @@ func (p *pattern) expand(rep, text string, mt []int) string {
 				all = x
 			case x == 'E' || x == 'e':
 				all = 0
-			case x == 'r':
+			case x == 'r', x == 'n':
 				b.WriteByte('\n')
 			case x == 't':
 				b.WriteByte('\t')

@@ -580,10 +580,11 @@ the start of the range's first line. The flags are:
   first, in their order.
 - `u` keeps the first of lines that sort the same, so with `n` that is the
   same number.
+- `/pattern/` sorts by what follows its match on each line, and with `r` by
+  the match itself. A line with no match sorts as an empty one.
 - `!` reverses the order, and comes before the other flags.
 
-The flags combine, as `:sort! nu`. The patterns and other flags Vim takes
-do nothing here.
+The flags combine, as `:sort! nu`. Any other flag stops the command.
 
 ```keys
 "c\n|a\nb" ":sort<CR>" "|a\nb\nc"
@@ -591,6 +592,8 @@ do nothing here.
 "x10\nx9\n|y" ":sort n<CR>" "|y\nx9\nx10"
 "b\nB\n|a" ":sort i<CR>" "|a\nb\nB"
 "b\na\n|b" ":sort u<CR>" "|a\nb"
+"a3\nb1\n|c2" ":sort /./<CR>" "|b1\nc2\na3"
+"a3\nc1\n|b2" ":sort /\\a/ r<CR>" "|a3\nb2\nc1"
 ```
 
 ## :substitute
@@ -602,6 +605,11 @@ the cursor's line, with the replacement.
   the `/`s.
 - An empty pattern takes the last search.
 - A missing replacement deletes the match.
+- `\%V` at the start of the pattern matches only in the last selection, so
+  `:s/\%Va/b/g` from visual mode changes the selected text alone.
+- `\n` in the pattern is a line break, so `:%s/,\n/, /` joins lines.
+- A count after the flags substitutes on that many lines, from the
+  range's last.
 
 The flags are:
 
@@ -609,6 +617,8 @@ The flags are:
 - `i` ignores case, and `I` matches it.
 - `n` counts the matches and changes nothing.
 - `c` asks at each match.
+- `e` says nothing when no line matches, and lets what follows a `|` run.
+- `&` first keeps the flags of the last substitute.
 
 While it asks, the match shows lit, and these keys answer:
 
@@ -623,7 +633,7 @@ All it replaces is one undo step. In the replacement:
 - `~` is the last substitute's replacement
 - `\u` and `\l` make the next character upper or lower case, `\U` and `\L`
   all that follow, until `\E` or `\e`
-- `\r` breaks the line and `\t` is a tab
+- `\r` and `\n` break the line and `\t` is a tab
 - `\` before any other character is that character, as `\&` and `\/`
 
 While the line is typed, the window shows each match struck out with its
@@ -643,6 +653,9 @@ replacement after it, and the text changes only on `<CR>`.
 "|a/b" ":s#/#-#<CR>" "|a-b"
 "|a b" ":s/\\(a\\) \\(b\\)/\\2 \\1/<CR>" "|b a"
 "|ab" ":s/a/\\u&/<CR>" "|Ab"
+"|a,\nb" ":s/,\\n/, /<CR>" "|a, b"
+"a|aa" "vl:s/\\%Va/b/g<CR>" "|abb"
+"|a a\na" ":s/a/b/g 2<CR>" "b b\n|b"
 "|a b" ":s/ /\\r/<CR>" "a\n|b"
 "|Ab" ":s/a/x/i<CR>" "|xb"
 "|ab ab" ":s/a/[&]/<CR>:s/b/~/<CR>" "|[a][b] ab"

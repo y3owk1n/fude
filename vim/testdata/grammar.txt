@@ -306,6 +306,12 @@
 "|x foo foo foo y" "/foo<C-g><C-g><C-g><CR>" "x |foo foo foo y"
 "|x foo foo foo y" "/fo<C-g>o<CR>" "x foo |foo foo y"
 "|x foo foo foo y" "d/foo<C-g><CR>" "|foo foo y"
+"|foo[x]\n\ny" "/[^x]y<CR>" "|foo[x]\n\ny"
+"|ab\ncd" "/b$\\ncd<CR>" "a|b\ncd"
+"|ab\ncd" "/b\\_[^x]c<CR>" "a|b\ncd"
+"|a-b_c d" "/\\k\\+ d<CR>" "a-|b_c d"
+"|x /a/b.c" "/\\f\\+\\.c<CR>" "x |/a/b.c"
+"|12ab" "/\\I\\i*<CR>" "12|ab"
 
 # B22
 "  a\nfoo |x" ":s/x/y/<CR>" "  a\n|foo y"
@@ -335,6 +341,7 @@
 "|foo bar foo\nbaz foo qux\n\nend foo" ":%s/foo/X/gc<CR>yq" "|X bar foo\nbaz foo qux\n\nend foo"
 "|foo bar foo\nbaz foo qux\n\nend foo" ":%s/foo/X/gc<CR>q" "|foo bar foo\nbaz foo qux\n\nend foo"
 "|foo bar foo\nbaz foo qux\n\nend foo" ":s/o/0/gn<CR>" "|foo bar foo\nbaz foo qux\n\nend foo"
+"|a,b" ":s/,/\\n/<CR>" "a\n|b"
 
 # B28
 "|foo.x foo" "*" "foo.x |foo"
@@ -639,3 +646,11 @@
 "|abc def\nxyz" "A<CR>bar<Esc>U" "abc def\nba|r\nxyz"
 "|abc def\nxyz" "xddU" "|xyz"
 "|abc def\nxyz" "xyyjpU" "|abc def\nxyz\nbc def"
+
+# B622
+"|a a\nb b\nc" ":s/a/x/g 2<CR>" "|x x\nb b\nc"
+"|a a\na a\na a" ":s/a/x/g 2<CR>" "x x\n|x x\na a"
+"a|bab" "vl:s/\\%Vb/x/g<CR>" "|axab"
+"|ab\ncd\nef" ":s/b\\n/-/<CR>" "|a-cd\nef"
+"|ab\ncd\nef" ":%s/\\n/-/<CR>" "|ab-cd-ef"
+"|a" ":s/b/x/e|s/a/y/<CR>" "|y"

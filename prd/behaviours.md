@@ -874,6 +874,9 @@ Where fude departs, the line says so and cites the departure in
   replaces it, `n` skips it, `a` replaces it and the rest, `l` replaces
   it and stops, and `q` or `<Esc>` stops. The cursor ends on the line of
   the last replacement.
+- B622 [2] `:s` takes the flag `e`, which says nothing when no line matches,
+  a count of lines after the flags, `\%V` for the last selection and `\n` in
+  the pattern for a line break. A flag it does not have stops it.
 - B23 [2] `<C-w>s` and `<C-w>v` split, `<C-w>hjkl` move between splits, and
   two splits on one buffer see each other's edits. A new window goes below
   or right of the current one and takes the cursor (N16). With
