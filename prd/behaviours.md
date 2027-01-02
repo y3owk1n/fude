@@ -1911,9 +1911,11 @@ Where fude departs, the line says so and cites the departure in
   stale.
 - B57 [4] A plugin hears the events it subscribes to off the input path,
   with the text they are about. One that falls behind hears the newest
-  state once, not every step. A key that needs a plugin busy with an
-  event waits for it at most half the key's budget, and says the plugin
-  is busy if it is still busy then.
+  state once, not every step, but hears apart the events that say which
+  thing happened, such as the option set or what a server asks to be asked
+  again. A key that needs a plugin busy with an event waits for it at most
+  half the key's budget, and says the plugin is busy if it is still busy
+  then.
 - B47 [4] A plugin with `fs.read` reads files in the project, the
   directory fude started in. Outside it, it reads only files under its
   `paths` (B585).
