@@ -102,7 +102,7 @@ func TestB260SpellKeys(t *testing.T) {
 	for _, c := range []struct {
 		keys string
 		want int
-	}{{"]s", 4}, {"]s", 15}, {"]s", 27}, {"]s", 4}, {"[s", 27}, {"[s", 15}} {
+	}{{"]s", 4}, {"]s", 15}, {"]s", 27}, {"]s", 4}, {"[s", 27}, {"[s", 15}, {"2]s", 4}, {"2[s", 15}} {
 		if editortest.Feed(e, c.keys); e.Cursor() != c.want {
 			t.Errorf("%s left the cursor at %d, want %d", c.keys, e.Cursor(), c.want)
 		}
@@ -121,6 +121,15 @@ func TestB260SpellKeys(t *testing.T) {
 	path := strings.TrimPrefix(e.Message(), "added teh to ")
 	if editortest.Disk(t, path) != "teh\n" || slices.Contains(typosIn(e), "teh") {
 		t.Errorf("after zg, words.txt holds %q and spell finds %q", editortest.Disk(t, path), typosIn(e))
+	}
+	// B634: zug takes it out again, and a count on z= picks that word.
+	editortest.Feed(e, "zug")
+	editortest.Settle(t, e, func() bool { return slices.Contains(typosIn(e), "teh") })
+	if got := editortest.Disk(t, path); got != "" {
+		t.Errorf("after zug, words.txt holds %q", got)
+	}
+	if editortest.Feed(e, "1z="); !strings.HasPrefix(editortest.Text(e), "the cat sat on the mat") {
+		t.Errorf("1z= left %q", editortest.Text(e))
 	}
 }
 

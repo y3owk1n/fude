@@ -1,5 +1,5 @@
 // Package spell underlines the words its word list lacks, and goes to,
-// fixes and adds them (B259, B260).
+// fixes and adds them (B259, B260, B634).
 package spell
 
 import (
@@ -56,6 +56,7 @@ const (
 	prev
 	suggest
 	good
+	undoGood
 )
 
 // Module is spell.
@@ -93,10 +94,11 @@ func (m *Module) Subscribed() []string {
 
 func (m *Module) Registered() []api.Registration {
 	return []api.Registration{
-		{Kind: api.Plug, Name: "next", Keys: "]s", Help: "goes to the next misspelled word", ID: next},
-		{Kind: api.Plug, Name: "prev", Keys: "[s", Help: "goes to the misspelled word before", ID: prev},
-		{Kind: api.Plug, Name: "suggest", Keys: "z=", Help: "lists words for the one under the cursor, and the one chosen replaces it", ID: suggest},
+		{Kind: api.Plug, Name: "next", Keys: "]s", Help: "goes to the next misspelled word, n words on with a count", ID: next},
+		{Kind: api.Plug, Name: "prev", Keys: "[s", Help: "goes to the misspelled word before, n words back with a count", ID: prev},
+		{Kind: api.Plug, Name: "suggest", Keys: "z=", Help: "lists words for the one under the cursor, and the one chosen replaces it, or the nth at once with a count", ID: suggest},
 		{Kind: api.Plug, Name: "good", Keys: "zg", Help: "adds the word under the cursor to your words", ID: good},
+		{Kind: api.Plug, Name: "undo_good", Keys: "zug", Help: "takes the word under the cursor out of your words", ID: undoGood},
 		{Kind: api.Option, Name: "enabled", Default: "false", Window: true, Help: "underlines words the word list lacks, in prose and in comments and strings"},
 		{Kind: api.Option, Name: "words", Default: systemWords(), Help: "the word list spell checks against, one word a line"},
 	}
@@ -113,7 +115,7 @@ func (m *Module) Init(_ context.Context, s api.Scope) (api.Result, error) {
 	return m.read(s), nil
 }
 
-// Call runs ]s, [s, z= or zg at the cursor.
+// Call runs ]s, [s, z=, zg or zug at the cursor.
 func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (api.Result, error) {
 	if !m.mu.TryLock() {
 		return api.Result{}, fmt.Errorf("spell %w", api.ErrBusy)
@@ -129,9 +131,11 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 	}
 	switch id {
 	case next, prev:
-		return m.step(s, args[0], id == prev), nil
+		return m.step(s, args[0], max(args[1], 1), id == prev), nil
 	case suggest:
-		return m.suggest(s, args[0]), nil
+		return m.suggest(s, args[0], args[1]), nil
+	case undoGood:
+		return m.remove(s, args[0]), nil
 	}
 	return m.add(s, args[0]), nil
 }
@@ -242,31 +246,28 @@ func (m *Module) underline(s api.Scope) api.Result {
 	return res
 }
 
-// step goes to the next typo after the cursor, or with back the one
-// before, wrapping at the ends of the text (B260).
-func (m *Module) step(s api.Scope, cursor int, back bool) api.Result {
+// step goes to the nth typo after the cursor, or with back before it,
+// wrapping at the ends of the text (B260).
+func (m *Module) step(s api.Scope, cursor, n int, back bool) api.Result {
 	found := typos(s, 0, s.Text.Len(), m.known)
 	if len(found) == 0 {
 		return api.Result{Error: "no misspelled words"}
 	}
-	i := 0
+	// before is how many start before the cursor, and upTo how many start at
+	// it too.
+	before, _ := slices.BinarySearchFunc(found, cursor, func(w [2]int, c int) int { return w[0] - c })
+	upTo, _ := slices.BinarySearchFunc(found, cursor+1, func(w [2]int, c int) int { return w[0] - c })
+	i := upTo + n - 1
 	if back {
-		i = len(found) - 1
-		for k := len(found) - 1; k >= 0; k-- {
-			if found[k][0] < cursor {
-				i = k
-				break
-			}
-		}
-	} else if k := slices.IndexFunc(found, func(w [2]int) bool { return w[0] > cursor }); k >= 0 {
-		i = k
+		i = before - n
 	}
-	return api.Result{Jump: &api.Jump{Pos: found[i][0]}}
+	return api.Result{Jump: &api.Jump{Pos: found[(i%len(found)+len(found))%len(found)][0]}}
 }
 
 // suggest lists the words of the list closest to the one under the cursor,
-// and the one chosen takes its place, as z= does (B260).
-func (m *Module) suggest(s api.Scope, cursor int) api.Result {
+// and the one chosen takes its place, as z= does (B260). The nth takes it
+// at once, unless n is 0 (B634).
+func (m *Module) suggest(s api.Scope, cursor, n int) api.Result {
 	start, end, ok := wordAt(s.Text, cursor)
 	if !ok {
 		return api.Result{Error: "no word under the cursor"}
@@ -297,6 +298,12 @@ func (m *Module) suggest(s api.Scope, cursor int) api.Result {
 	}
 	if len(items) == 0 {
 		return api.Result{Error: "no words close to " + word}
+	}
+	if n > len(items) {
+		return api.Result{Error: fmt.Sprintf("z= has only %d words for %s", len(items), word)}
+	}
+	if n > 0 {
+		return api.Result{Edits: []api.Edit{{Start: start, End: end, Text: items[n-1]}}}
 	}
 	m.picks++
 	m.asked = question{read + m.picks, start, end, word, items}
@@ -330,6 +337,35 @@ func (m *Module) add(s api.Scope, cursor int) api.Result {
 	m.known[word] = true
 	res := m.underline(s)
 	res.Message = "added " + word + " to " + path
+	return res
+}
+
+// remove takes the word under the cursor out of the user's own words, and
+// reads the words again, as the word list may have it too (B634).
+func (m *Module) remove(s api.Scope, cursor int) api.Result {
+	start, end, ok := wordAt(s.Text, cursor)
+	if !ok {
+		return api.Result{Error: "no word under the cursor"}
+	}
+	word := s.Text.Slice(start, end)
+	text, err := os.ReadFile(m.own)
+	if err != nil && !os.IsNotExist(err) {
+		return api.Result{Error: fmt.Sprintf("read your words: %v", err)}
+	}
+	lines := strings.SplitAfter(string(text), "\n")
+	kept := slices.DeleteFunc(slices.Clone(lines), func(l string) bool { return strings.TrimSpace(l) == word })
+	if len(kept) == len(lines) {
+		return api.Result{Error: word + " is not one of your words"}
+	}
+	at := time.Now()
+	err = os.WriteFile(m.own, []byte(strings.Join(kept, "")), 0o644)
+	trace.Since("file", fmt.Sprintf("took %q out of %q", word, m.own), at, err)
+	if err != nil {
+		return api.Result{Error: fmt.Sprintf("take %s out of your words: %v", word, err)}
+	}
+	m.list = ""
+	res := m.read(s)
+	res.Message = "took " + word + " out of " + m.own
 	return res
 }
 

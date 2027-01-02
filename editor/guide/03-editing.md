@@ -212,8 +212,9 @@ checks all of a Markdown, text or git commit file but its code, and the
 comments and strings of code.
 
 - `]s` and `[s` go to them.
-- `z=` lists words for the one under the cursor.
-- `zg` adds it to your own words.
+- `z=` lists words for the one under the cursor, and `1z=` takes the
+  closest at once.
+- `zg` adds it to your own words, and `zug` takes it out again.
 - `:set spell.enabled false` turns it off.
 - The list is `/usr/share/dict/words`, or the file `spell.words` names.
 
