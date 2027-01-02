@@ -28,6 +28,10 @@ it. In its window:
 - `<CR>` restores it. A restore is a new state on top of the newest, so
   the states after the restored one stay.
 
+With a range, as `:'<,'>timeline` from a selection, it lists only the
+states that changed those lines. There `d` and `<CR>` diff and restore
+only the lines.
+
 ## Undoing one thing
 
 `u` undoes the newest change, wherever it is. `gz` puts back only the text

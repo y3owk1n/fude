@@ -1203,6 +1203,7 @@ that state, so `[` again goes one further back.
 - On state 0 it does nothing.
 - It works only in the window `:timeline` opens. In any other window it
   says "not in a timeline".
+- In a timeline of a range it does nothing.
 - A count does nothing.
 
 ## <Plug>(timeline.later)
@@ -1229,6 +1230,7 @@ lines around each run.
 the newest state, as `:restore` does.
 
 - The states after it stay, so it loses nothing.
+- In a timeline of a range, only the range's lines go back.
 - The timeline lists again with the cursor on the new state.
 - Outside a timeline window it says "not in a timeline".
 

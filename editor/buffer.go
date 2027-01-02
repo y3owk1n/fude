@@ -180,7 +180,7 @@ func (e *Session) openBuffer(id int, path string) (*buffer, string, error) {
 	b.log, b.saved, b.head, b.saves, b.unsaved = log, l.Head, l.Head, l.Saves, l.Unsaved
 	if l.Outside {
 		if l.Text != text {
-			tx := kernel.Transaction{Base: b.text.Snapshot().Version(), Origin: e.origin, Label: outside, Time: e.now(), Edits: reloaded(l.Text, text)}
+			tx := kernel.Transaction{Base: b.text.Snapshot().Version(), Origin: e.origin, Label: outside, Time: e.now(), Edits: lineEdits(l.Text, text)}
 			if err := b.text.Apply(tx); err != nil {
 				return nil, "", fmt.Errorf("timeline of %s: %w", path, err)
 			}
