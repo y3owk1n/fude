@@ -244,15 +244,16 @@ func TestB82ReloadOnFocus(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "f")
 	change(t, path, "one\n")
 	e := open(t, path)
-	change(t, path, "two\n")
+	// Another length, as a coarse clock can give both writes one time.
+	change(t, path, "other\n")
 	e.Focus()
-	if text(e) != "two" {
+	if text(e) != "other" {
 		t.Fatalf("focus left %q, want the disk text", text(e))
 	}
 	feed(e, "x")
-	change(t, path, "three\n")
+	change(t, path, "the third\n")
 	e.Focus()
-	if text(e) != "wo" || !strings.Contains(e.Message(), "changed on disk and in fude") {
+	if text(e) != "ther" || !strings.Contains(e.Message(), "changed on disk and in fude") {
 		t.Errorf("focus on a modified buffer left %q and said %q, want fude's text and a warning", text(e), e.Message())
 	}
 }
