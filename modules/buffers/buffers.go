@@ -1,6 +1,6 @@
 // Package buffers shows, steps through, writes and closes buffers:
-// :buffer, :bnext, :bprevious, :update, :bdelete, :enew, and [b, ]b, [B
-// and ]B (B89, B155, B428).
+// :buffer, :bnext, :bprevious, :bfirst, :blast, :update, :bdelete, :enew,
+// and [b, ]b, [B and ]B (B89, B155, B428).
 package buffers
 
 import (
@@ -47,6 +47,8 @@ func (m *Module) Registered() []api.Registration {
 		{Kind: api.Command, Name: "buffer", Short: []string{"b"}, Help: "shows the buffer with that number, or whose name holds it. # is the one shown before", ID: show, Complete: true, Args: "{buffer}"},
 		{Kind: api.Command, Name: "bnext", Short: []string{"bn"}, Help: "shows the next buffer", ID: next},
 		{Kind: api.Command, Name: "bprevious", Short: []string{"bp", "bN", "bNext"}, Help: "shows the buffer before", ID: prev},
+		{Kind: api.Command, Name: "bfirst", Short: []string{"bf", "br", "brewind"}, Help: "shows the first buffer", ID: first},
+		{Kind: api.Command, Name: "blast", Short: []string{"bl"}, Help: "shows the last buffer", ID: last},
 		{Kind: api.Command, Name: "bdelete", Short: []string{"bd"}, Help: "closes the buffer. ! drops its changes", ID: drop, Complete: true, Args: "[buffer]"},
 		{Kind: api.Command, Name: "enew", Help: "shows a new empty buffer", ID: empty},
 		{Kind: api.Command, Name: "update", Short: []string{"up"}, Help: "writes the buffer if it is modified", ID: update},

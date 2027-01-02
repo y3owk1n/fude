@@ -990,8 +990,8 @@ Where fude departs, the line says so and cites the departure in
   argument completes as its number, then its path from the working
   directory, or from `~`.
 - B428 [2] `]b` and `[b` show the buffer n after or before the current
-  one, going round as `:bn` and `:bp` do, and `[B` and `]B` show the first
-  and last, as in Neovim.
+  one, going round as `:bn` and `:bp` do, and `[B` and `]B`, or `:bfirst`
+  and `:blast`, show the first and last, as in Neovim.
 - B373 [2] Every buffer takes the next number, as in Neovim, but a
   module's panel, scratch buffer or terminal may take none, and a float
   never does. The numbers `:b`, `:ls` and the buffer line show go on

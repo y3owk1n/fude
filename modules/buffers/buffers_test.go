@@ -174,7 +174,7 @@ func TestB428BracketBuffers(t *testing.T) {
 	e.Use(buffers.New())
 	name := func() string { return filepath.Base(e.Windows()[0].Name) }
 	for _, c := range []struct{ keys, want string }{
-		{"]b", "b"}, {"2]b", "d"}, {"]b", "a"}, {"[b", "d"}, {"3[b", "a"}, {"]B", "d"}, {"[B", "a"},
+		{"]b", "b"}, {"2]b", "d"}, {"]b", "a"}, {"[b", "d"}, {"3[b", "a"}, {"]B", "d"}, {"[B", "a"}, {":blast<CR>", "d"}, {":bfirst<CR>", "a"},
 	} {
 		if feed(e, c.keys); name() != c.want {
 			t.Errorf("%s showed %s, want %s", c.keys, name(), c.want)
