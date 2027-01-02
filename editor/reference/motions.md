@@ -748,6 +748,42 @@ mark's.
 "foo bar\nbaz" "jmaggd'a" "|"
 ```
 
+## ]`
+
+Goes to the next of the marks a to z after the cursor, n times, or to the
+last when there are fewer. It fails when there is none. It is exclusive.
+
+```keys
+"a|b\ncd" "majmbgg]`" "ab\nc|d"
+```
+
+## [`
+
+Goes back to the last of the marks a to z before the cursor, n times, as
+`` ]` `` goes forward.
+
+```keys
+"a|b\ncd" "majmb[`" "a|b\ncd"
+```
+
+## ]'
+
+Goes to the next line below the cursor's with one of the marks a to z, n
+times, at its first non-blank. It is linewise.
+
+```keys
+"a|b\n  cd" "majmbgg]'" "ab\n  |cd"
+```
+
+## ['
+
+Goes back to the line above the cursor's with one of the marks a to z, n
+times, at its first non-blank. It is linewise.
+
+```keys
+"a|b\ncd" "majmb['" "|ab\ncd"
+```
+
 ## /{pattern}<CR>
 
 Searches forward for the pattern typed between `/` and `<CR>`, n times.

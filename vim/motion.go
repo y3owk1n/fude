@@ -387,6 +387,43 @@ func functionMotion(m *Machine, x motionCall) (int, kind) {
 	return m.moved(to, exclusive, false)
 }
 
+// markStepMotion is ]` and ]' going forward, and [` and [' going back, to
+// the next of the marks a to z. ' looks for one on another line and goes to
+// its first non-blank. With fewer than n left it goes to the last of them.
+func markStepMotion(m *Machine, x motionCall) (int, kind) {
+	t, lines := x.t, x.cmd[1] == '\''
+	spot := func(p int) int {
+		if lines {
+			return LineStart(t, p)
+		}
+		return p
+	}
+	at := spot(x.c)
+	for range x.n {
+		to, ok := 0, false
+		for name := 'a'; name <= 'z'; name++ {
+			p, set := m.h.Mark(name)
+			if p = spot(p); !set || x.cmd[0] == ']' != (p > at) || p == at {
+				continue
+			}
+			if !ok || p > at && p < to || p < at && p > to {
+				to, ok = p, true
+			}
+		}
+		if !ok {
+			break
+		}
+		at = to
+	}
+	switch {
+	case at == spot(x.c):
+		return x.c, failed
+	case lines:
+		return m.moved(firstNonBlank(t, at, LineEnd(t, at)), linewise, false)
+	}
+	return m.moved(at, exclusive, false)
+}
+
 // searchForMotion is / and ? with a pattern. It starts where the search
 // typed started, which <C-g> and <C-t> move. The pattern is cut at the
 // first delim not after a backslash, and what follows is the offset, as
@@ -570,6 +607,10 @@ var motions = map[string]motionKey{
 	"][":   {"goes to the next line starting with }", sectionMotion},
 	"[[":   {"goes to the line starting with { above", sectionMotion},
 	"[]":   {"goes to the line starting with } above", sectionMotion},
+	"]`":   {"goes to the next of the marks a to z", markStepMotion},
+	"[`":   {"goes back to the mark before, of a to z", markStepMotion},
+	"]'":   {"goes to the next line with one of the marks a to z", markStepMotion},
+	"['":   {"goes back to the line before with one of the marks a to z", markStepMotion},
 	"g0":   {"goes to the start of the screen row", rowMotion},
 	"g^":   {"goes to the first non-blank of the screen row", rowMotion},
 	"gm":   {"goes half a screen width along the screen row", rowMotion},

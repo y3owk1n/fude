@@ -458,6 +458,11 @@ func TestB22Substitute(t *testing.T) {
 	}
 }
 
+// B621
+func TestB621MarkSteps(t *testing.T) {
+	cases(t)
+}
+
 // B622
 func TestB622SubstituteExtras(t *testing.T) {
 	cases(t)
