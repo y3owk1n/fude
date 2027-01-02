@@ -896,6 +896,13 @@ Where fude departs, the line says so and cites the departure in
   which is where the line wraps, or with `wrap` off what the window shows. `<C-d> <C-u> <C-f> <C-b> <C-e>
   <C-y> zz zt zb z. z<CR> z-` scroll as in Neovim. With `wrap` off, `zh zl
   zH zL zs ze` scroll sideways, and the cursor moves only to stay in view.
+- B611 [3] `%` also goes between the words that open, divide and close a
+  block, such as `if`, `else` and `end`, and between an element's two tags,
+  where the filetype's grammar names them (N59). An operator takes the whole
+  of them.
+- B612 [3] `]m` and `[m` go to the next and previous start of a function and
+  `]M` and `[M` to an end, where the filetype's grammar names functions
+  (N60).
 - B28 [2] `*` and `#` search for the word under the cursor, and `g*` and
   `g#` for it inside longer words too. In visual mode they search for the
   selected text literally. `gD` goes to the word's first match in the

@@ -196,6 +196,8 @@ type Host interface {
     Clipboard() (string, error) // the system clipboard, "+ and "* (B36)
     SetClipboard(text string) error
     Fold(line int) (first, last int) // the closed fold holding line (B223)
+    Match(pos int) (from, to [2]int, ok bool)     // the word or tag at pos and the one % goes to (B611)
+    Function(pos int, end, back bool) (int, bool) // where the next function starts or ends (B612)
     Shown(start, end int) []Inline   // what draws there that is not text, for gj and gk (B295)
     Editable() error                 // why the text may not change, before insert mode (B302)
     Goal(pos int) (int, bool)        // how far along its line pos is, in the host's units, for j and k (B609)

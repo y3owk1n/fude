@@ -286,6 +286,10 @@ func (h host) RowFrom(start, _ int) (int, int) { return start, 0 }
 func (h host) Sideways() (int, int)            { return 0, 0 }
 func (h host) SetLeft(int)                     {}
 
+// Match and Function need a syntax tree, which the copy has none of.
+func (host) Match(int) (from, to [2]int, ok bool) { return from, to, false }
+func (host) Function(int, bool, bool) (int, bool) { return 0, false }
+
 // Goal leaves j and k on display columns.
 func (h host) Goal(int) (int, bool)    { return 0, false }
 func (h host) AtGoal(start, _ int) int { return start }

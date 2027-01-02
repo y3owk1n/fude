@@ -176,11 +176,17 @@ goes to the top.
 
 ## %
 
-Goes to the bracket that matches the first `(`, `)`, `[`, `]`, `{` or `}`
-at or after the cursor on its line, across lines if it must.
+Goes to what matches the first bracket, block word or tag at or after the
+cursor on its line. The match may be on another line.
 
-- It fails when the line has none after the cursor or the bracket has
-  no match.
+- The brackets are `(`, `)`, `[`, `]`, `{` and `}`.
+- The words are those that open and close a block in the file's language,
+  such as `if` and `end`. From `if` it goes to each `else` in turn, then to
+  the `end`, and from there back to the `if`.
+- From an HTML or JSX tag it goes to the `<` of the other tag of the
+  element.
+- Words and tags need the filetype's grammar.
+- It fails when nothing at or after the cursor on the line has a match.
 - It is inclusive, so `d%` on a bracket deletes both brackets and what
   is between.
 - With a count it goes to the line n percent down the text instead,
@@ -426,6 +432,28 @@ the first line.
 ```keys
 "a\n{\nb\n}\nc\n{\n|d" "[]" "a\n{\nb\n|}\nc\n{\nd"
 ```
+
+## ]m
+
+Goes to the start of the next function, n times, or to the last one when
+there are fewer. It finds functions as `af` does, so it needs the filetype's
+grammar, and fails without one. It is exclusive, and a jump.
+
+## [m
+
+Goes back to the start of a function, the one around the cursor first.
+Otherwise it works as `]m`.
+
+## ]M
+
+Goes to the last character of the next function to end, n times. It is
+inclusive, so `d]M` takes the rest of a function. Otherwise it works as
+`]m`.
+
+## [M
+
+Goes back to the last character of the function that ended before the
+cursor. Otherwise it works as `]M`.
 
 ## ]C
 

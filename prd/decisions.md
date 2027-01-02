@@ -1760,6 +1760,22 @@ A name that is already a file opens as that file.
 (B22). Why: nobody means a null byte, and `\n` is what every other tool
 takes.
 
+### N59. `%` reads the syntax tree
+
+`%` finds block words and tags in the filetype's grammar (B611), where
+Neovim's matchit plugin matches patterns for each filetype. On a tag it
+lands on the `<`, and `d%` on words that cover whole lines takes the lines.
+Why: the tree already knows which `end` closes which `if`, even when a
+string or a comment holds another, and one list of words covers every
+grammar. Without a grammar `%` goes only between brackets.
+
+### N60. `]m` finds functions
+
+`]m`, `[m`, `]M` and `[M` go between functions as `af` finds them (B612),
+where Neovim goes between the braces of a Java-like method. Why: the motion
+is meant for methods, and braces find them in few languages. Syntax trees
+find them in Rust, Go and Python too.
+
 ## Open
 
 None.
