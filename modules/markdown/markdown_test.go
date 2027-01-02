@@ -151,3 +151,22 @@ func TestB595DropImage(t *testing.T) {
 		t.Errorf("u after the drop gave %q", editortest.Text(e))
 	}
 }
+
+// B632
+func TestB632Headings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.md")
+	src := "# Title\n\ntext\n\n## Part #\n\n```sh\n# not one\n```\n\nLast\n----\nend\n"
+	editortest.Change(t, path, src)
+	e := editortest.Open(t, path)
+	e.SetSize(80, 40)
+	e.Use(markdown.New())
+	shown := func(want string) func() bool {
+		return func() bool { f, _ := e.Menu(); return strings.HasSuffix(f.Text, want) }
+	}
+	editortest.Feed(e, "gO")
+	editortest.Settle(t, e, shown("\nTitle\n  Part\n  Last"))
+	editortest.Feed(e, "last")
+	editortest.Settle(t, e, func() bool { f, _ := e.Menu(); return !strings.Contains(f.Text, "Title") })
+	editortest.Feed(e, "<CR>")
+	editortest.Settle(t, e, func() bool { return e.Cursor() == strings.Index(src, "Last") })
+}

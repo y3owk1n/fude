@@ -2,13 +2,14 @@
 // headings on their level's ground without their #s, code blocks on a
 // ground without their fences, bullets, checkboxes, quote bars and rules,
 // and links and emphasis without their marks. The cursor's line shows its
-// text as it is (B298).
+// text as it is (B298). gO lists the headings (B632).
 package markdown
 
 import (
 	"context"
 	"maps"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -50,6 +51,13 @@ var bullets = []string{"•", "◦", "▪"}
 // headings are what a heading's #s show as with icons on, by its level.
 var headings = []string{"󰲡 ", "󰲣 ", "󰲥 ", "󰲧 ", "󰲩 ", "󰲫 "}
 
+// headingQuery finds the headings gO lists.
+var headingQuery = map[string]string{"markdown": "[(atx_heading) (setext_heading)] @heading"}
+
+// outline is the id gO runs by, and its list's. Timers have the ids below
+// it.
+const outline uint32 = 1 << 31
+
 // redraw is how long after a change the module draws again, so typing
 // parses the file at most once each redraw, not once each key.
 const redraw = 50 * time.Millisecond
@@ -62,6 +70,7 @@ type Module struct {
 	due    map[uint32]string // by timer, the buffer it draws again
 	timers uint32
 	ids    int
+	starts []int // where the headings gO listed start
 }
 
 // New returns markdown.
@@ -76,7 +85,10 @@ func (m *Module) Subscribed() []string {
 }
 
 func (m *Module) Registered() []api.Registration {
-	return []api.Registration{{Kind: api.Option, Name: "enabled", Default: "true", Help: "markdown files draw as they read, but for the cursor's line", Window: true}}
+	return []api.Registration{
+		{Kind: api.Option, Name: "enabled", Default: "true", Help: "markdown files draw as they read, but for the cursor's line", Window: true},
+		{Kind: api.Plug, Name: "headings", Keys: "gO", Filetype: "markdown", Help: "lists the headings, and goes to the one picked", ID: outline},
+	}
 }
 
 // Init draws the buffer open at the start.
@@ -86,8 +98,36 @@ func (m *Module) Init(_ context.Context, s api.Scope) (api.Result, error) {
 	return m.draw(s), nil
 }
 
-func (m *Module) Call(context.Context, uint32, api.Scope, ...int) (api.Result, error) {
-	return api.Result{}, nil
+// Call lists the headings, each indented by its level.
+func (m *Module) Call(_ context.Context, _ uint32, s api.Scope, _ ...int) (api.Result, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	spans, err := s.Query(headingQuery)
+	if err != nil {
+		return api.Result{}, err
+	}
+	m.starts = nil
+	var items []string
+	for _, sp := range spans {
+		line, under, _ := strings.Cut(s.Text.Slice(sp.Start, sp.End), "\n")
+		text := strings.TrimLeft(line, "#")
+		level := len(line) - len(text)
+		// A heading without #s has a line of = or - under it.
+		if level == 0 && strings.HasPrefix(strings.TrimSpace(under), "-") {
+			level = 2
+		}
+		m.starts = append(m.starts, sp.Start)
+		items = append(items, strings.Repeat("  ", max(level-1, 0))+strings.Trim(text, " \t#"))
+	}
+	for _, g := range s.Grammars() {
+		if g.Filetype == "markdown" && len(items) == 0 && g.State != "built" {
+			return api.Result{Error: "the markdown grammar is not built, :grammar lists why"}, nil
+		}
+	}
+	if len(items) == 0 {
+		return api.Result{Error: "no headings"}, nil
+	}
+	return api.Result{Pick: &api.Pick{ID: outline, Title: "headings", Items: items}}, nil
 }
 
 // Event draws a buffer as it opens, again when render turns on or off,
@@ -131,10 +171,18 @@ func (m *Module) Event(_ context.Context, name string, s api.Scope) (api.Result,
 	return m.draw(s), nil
 }
 
-// Callback draws the buffer a change's timer is about.
+// Callback goes to the heading picked, or draws the buffer a change's
+// timer is about.
 func (m *Module) Callback(_ context.Context, id uint32, s api.Scope) (api.Result, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if id == outline {
+		i, err := strconv.Atoi(s.About["picked"])
+		if s.About["ok"] != "true" || err != nil || i < 0 || i >= len(m.starts) {
+			return api.Result{}, nil
+		}
+		return api.Result{Jump: &api.Jump{Pos: m.starts[i]}}, nil
+	}
 	buf, ok := m.due[id]
 	delete(m.due, id)
 	if !ok || buf != s.About["buffer"] {
