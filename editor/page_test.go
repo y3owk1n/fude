@@ -50,6 +50,9 @@ func TestB544TabPages(t *testing.T) {
 		{"3gt", "a.txt b.txt *[No Name]"},
 		{"gT", "a.txt *b.txt [No Name]"},
 		{"3gT", "a.txt *b.txt [No Name]"},
+		{":tabfirst<CR>", "*a.txt b.txt [No Name]"},
+		{":tablast<CR>", "a.txt b.txt *[No Name]"},
+		{"2gt", "a.txt *b.txt [No Name]"},
 		// :tabmove puts the page after page n, first with 0, by +n or -n, or
 		// last.
 		{":tabmove 0<CR>", "*b.txt a.txt [No Name]"},
@@ -115,5 +118,22 @@ func TestB546SavedTabPages(t *testing.T) {
 	settle(t, e, func() bool { return pages(e) == "a.txt *b.txt a.txt" })
 	if len(e.Windows()) != 2 {
 		t.Errorf("the restarted current page has %d windows, want 2", len(e.Windows()))
+	}
+}
+
+// B633
+func TestB633TabDo(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")
+	change(t, a, "x\n")
+	change(t, b, "y x\n")
+	e := open(t, a)
+	feed(e, ":tabedit "+b+"<CR>:tabdo s/x/z/|w<CR>")
+	if disk(t, a) != "z\n" || disk(t, b) != "y z\n" || text(e) != "y z" {
+		t.Errorf(":tabdo wrote %q and %q and shows %q", disk(t, a), disk(t, b), text(e))
+	}
+	// It stops at the page the command fails on.
+	if feed(e, ":1<CR>u:tabdo s/x/z/<CR>"); text(e) != "z" || e.Message() == "" {
+		t.Errorf("the run stopped on %q saying %q, want the first page", text(e), e.Message())
 	}
 }

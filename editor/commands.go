@@ -92,7 +92,10 @@ func init() {
 		{vim.Command{Name: "set", Short: []string{"se"}, Args: "[name [value]]", Help: "sets an option to a value, as config.toml would, shows one, or lists them all"}, func(e *Session, x call) error { return e.set(x.arg) }, completeOption},
 		{vim.Command{Name: "share", Help: "shows a new share string, which lets one more guest join"}, func(e *Session, _ call) error { return e.reshare() }, nil},
 		{vim.Command{Name: "tabclose", Short: []string{"tabc"}, Help: "closes the tab page and its windows"}, func(e *Session, _ call) error { return e.closePage(e.tabpage) }, nil},
+		{vim.Command{Name: "tabdo", Args: "{cmd}", Help: "runs cmd in each tab page, showing each in turn"}, func(e *Session, x call) error { return e.tabdo(x.arg) }, nil},
 		{vim.Command{Name: "tabedit", Short: []string{"tabe"}, Args: "[file]", Help: "opens file, or a new empty buffer, in a new tab page"}, func(e *Session, x call) error { return e.tabNew(x.arg) }, completePath},
+		{vim.Command{Name: "tabfirst", Short: []string{"tabfir", "tabr", "tabrewind"}, Help: "goes to the first tab page"}, func(e *Session, _ call) error { e.showPage(0); return nil }, nil},
+		{vim.Command{Name: "tablast", Short: []string{"tabl"}, Help: "goes to the last tab page"}, func(e *Session, _ call) error { e.showPage(len(e.tabpages) - 1); return nil }, nil},
 		{vim.Command{Name: "tabmove", Short: []string{"tabm"}, Args: "[n]", Help: "moves the tab page after page n, first with 0, by n with +n or -n, or to the end"}, func(e *Session, x call) error { return e.movePage(x.arg) }, nil},
 		{vim.Command{Name: "tabnew", Args: "[file]", Help: "opens file, or a new empty buffer, in a new tab page"}, func(e *Session, x call) error { return e.tabNew(x.arg) }, completePath},
 		{vim.Command{Name: "tabnext", Short: []string{"tabn"}, Args: "[n]", Help: "goes to the next tab page, page n, or n pages on with +n"}, func(e *Session, x call) error { return e.nextPage(x.arg) }, nil},
@@ -183,6 +186,25 @@ func (e *Session) windo(cmd string) error {
 			continue
 		}
 		e.win = w
+		if err := e.vim.Ex(cmd); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// tabdo runs cmd in the current window of each tab page, showing each in
+// turn. The last one stays shown, and it stops where cmd fails (B633).
+func (e *Session) tabdo(cmd string) error {
+	if cmd == "" {
+		return errors.New("run what? :tabdo cmd")
+	}
+	for _, p := range slices.Clone(e.tabpages) {
+		i := slices.IndexFunc(e.tabpages, func(q tabPage) bool { return q.id == p.id })
+		if i < 0 {
+			continue
+		}
+		e.showPage(i)
 		if err := e.vim.Ex(cmd); err != nil {
 			return err
 		}
