@@ -1,7 +1,8 @@
 // Package timeline is what lists, moves through and restores the states of
 // a buffer's text: :timeline and its window's keys, :earlier, :later,
 // :restore, :diff and :recover (B31, B32, B34, B35). gz puts part of the
-// text back to what it held before (B637).
+// text back to what it held before (B637), and :timeline with a range lists
+// the states that changed those lines (B638).
 package timeline
 
 import (
@@ -44,10 +45,12 @@ var keys = map[string]string{
 	"q": ":close<CR>",
 }
 
-// Module is timeline. It keeps the buffer the timeline window lists.
+// Module is timeline. It keeps what the timeline window lists.
 type Module struct {
-	mu  sync.Mutex
-	src int
+	mu    sync.Mutex
+	src   int        // the buffer
+	rows  []int      // the state on each line
+	parts []api.Part // what the lines held at each state, for a range of them
 }
 
 // New returns timeline.
@@ -59,7 +62,7 @@ func (m *Module) Subscribed() []string { return nil }
 
 func (m *Module) Registered() []api.Registration {
 	return []api.Registration{
-		{Kind: api.Command, Name: "timeline", Help: "lists every state of the buffer's text", ID: list},
+		{Kind: api.Command, Name: "timeline", Help: "lists every state of the buffer's text, or with a range those that changed its lines", ID: list},
 		{Kind: api.Command, Name: "earlier", Help: "goes n states back. n may be a time such as 5m, or a count of writes such as 1f", ID: earlierCmd},
 		{Kind: api.Command, Name: "later", Help: "goes n states forward. n may be a time such as 5m, or a count of writes such as 1f", ID: laterCmd},
 		{Kind: api.Command, Name: "restore", Help: "makes the text of state n the newest. In a timeline, n is the state under the cursor", ID: restoreCmd},
@@ -87,9 +90,18 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 		n, _ := strconv.Atoi(s.About["count"])
 		return back(s, b, args[0], args[1], args[2] == 1, n), nil
 	case list:
-		m.src = b
+		if s.About["ranged"] == "true" && s.About["title"] == "" {
+			first, _ := strconv.Atoi(s.About["first"])
+			last, _ := strconv.Atoi(s.About["last"])
+			m.src = b
+			return m.listPart(s, lineRange(s.Text, first, last)), nil
+		}
+		m.src, m.parts = b, nil
 		return api.Result{Show: m.panel(s.States(b))}, nil
 	case relist:
+		if m.parts != nil {
+			return m.listPart(s, [2]int{m.parts[0].Start, m.parts[0].End}), nil
+		}
 		states := s.States(m.src)
 		at := slices.IndexFunc(states, func(st api.State) bool { return st.Current })
 		return api.Result{Show: m.panel(states), Jump: &api.Jump{Line: at + 1}}, nil
@@ -104,9 +116,12 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 	if id == restoreKey || id == diffKey || id == earlierKey || id == laterKey {
 		arg = ""
 	}
-	i, err := state(s, b, arg, args[0])
+	i, err := m.state(s, b, arg, args[0])
 	if err != nil {
 		return api.Result{Error: err.Error()}, nil
+	}
+	if arg == "" && m.parts != nil {
+		return m.part(s, id, i), nil
 	}
 	switch id {
 	case restoreCmd:
@@ -127,14 +142,72 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 	states := s.States(b)
 	j := slices.IndexFunc(states, func(st api.State) bool { return st.Current })
 	if _, to, ok := strings.Cut(arg, " "); ok && id == diffCmd {
-		if j, err = state(s, b, strings.TrimSpace(to), args[0]); err != nil {
+		if j, err = m.state(s, b, strings.TrimSpace(to), args[0]); err != nil {
 			return api.Result{Error: err.Error()}, nil
 		}
 	}
 	x, _ := s.StateText(b, i)
 	y, _ := s.StateText(b, j)
+	return compare(fmt.Sprintf("[diff %d %d]", i, j), x, y), nil
+}
+
+// compare shows the lines that differ between x and y in a window titled
+// title.
+func compare(title, x, y string) api.Result {
 	text := diff.Unified(diff.Lines(strings.Split(x, "\n"), strings.Split(y, "\n")), 3)
-	return api.Result{Show: &api.Panel{Unnumbered: true, Title: fmt.Sprintf("[diff %d %d]", i, j), Text: text, Spans: colours(text)}}, nil
+	return api.Result{Show: &api.Panel{Unnumbered: true, Title: title, Text: text, Spans: colours(text)}}
+}
+
+// lineRange is the lines from the one at first to the one at last, without
+// the last line break.
+func lineRange(t api.Text, first, last int) [2]int {
+	end := t.Len()
+	if n := t.LineOf(last) + 1; n < t.Lines() {
+		end = t.LineStart(n) - 1
+	}
+	return [2]int{t.LineStart(t.LineOf(first)), end}
+}
+
+// listPart lists the states that changed the lines in r.
+func (m *Module) listPart(s api.Scope, r [2]int) api.Result {
+	m.parts, _ = s.Trace(m.src, r[0], r[1], true)
+	states := s.States(m.src)
+	var rows []int
+	for _, p := range slices.Backward(m.parts) {
+		rows = append(rows, p.State)
+	}
+	return api.Result{Show: m.show(states, rows, len(rows)-1), Jump: &api.Jump{Line: len(rows)}}
+}
+
+// part runs a key of the timeline window on what the listed lines held at
+// state i.
+func (m *Module) part(s api.Scope, id uint32, i int) api.Result {
+	now := m.parts[0]
+	was := m.parts[slices.IndexFunc(m.parts, func(p api.Part) bool { return p.State == i })]
+	switch id {
+	case earlierKey, laterKey:
+		return api.Result{Error: "this lists some lines, :timeline with no range moves the text"}
+	case diffKey, diffCmd:
+		return compare(fmt.Sprintf("[diff %d %d]", i, now.State), was.Text, now.Text)
+	}
+	t := s.Buffers[m.src].Text
+	switch {
+	case t == nil || now.End > t.Len() || t.Slice(now.Start, now.End) != now.Text:
+		return api.Result{Error: "the text changed since, list its timeline again"}
+	case was.Text == now.Text:
+		return api.Result{Error: fmt.Sprintf("the lines are already as in state %d", i)}
+	}
+	edits := shifted(diff.Edits(now.Text, was.Text), now.Start)
+	m.parts[0].End = now.Start + len(was.Text)
+	return api.Result{Travel: &api.Travel{Buffer: m.src, To: i, New: true, Edits: edits}, Keys: "<Plug>(timeline.list)"}
+}
+
+// shifted moves edits by n.
+func shifted(edits []api.Edit, n int) []api.Edit {
+	for i := range edits {
+		edits[i].Start, edits[i].End = edits[i].Start+n, edits[i].End+n
+	}
+	return edits
 }
 
 // back puts [start, end) of buffer b back to what it held n versions before.
@@ -175,11 +248,7 @@ func back(s api.Scope, b, start, end int, lines bool, n int) api.Result {
 	default:
 		return api.Result{Error: "its last change reaches past this text, cover more"}
 	}
-	edits := diff.Edits(now, text)
-	for i := range edits {
-		edits[i].Start, edits[i].End = edits[i].Start+start, edits[i].End+start
-	}
-	return api.Result{Edits: edits}
+	return api.Result{Edits: shifted(diff.Edits(now, text), start)}
 }
 
 // undid reports whether gz made the state label names.
@@ -202,13 +271,13 @@ func (m *Module) source(s api.Scope) int {
 
 // state resolves a state's number from arg, or from the line under the
 // cursor in the timeline window when arg is "".
-func state(s api.Scope, b int, arg string, cursor int) (int, error) {
+func (m *Module) state(s api.Scope, b int, arg string, cursor int) (int, error) {
 	first, _, _ := strings.Cut(arg, " ")
 	if first == "" {
 		if s.About["title"] != title {
 			return 0, errors.New("not in a timeline")
 		}
-		return s.Text.LineOf(cursor), nil
+		return m.rows[min(s.Text.LineOf(cursor), len(m.rows)-1)], nil
 	}
 	i, err := strconv.Atoi(first)
 	if err != nil || i < 0 || i >= len(s.States(b)) {
@@ -217,23 +286,33 @@ func state(s api.Scope, b int, arg string, cursor int) (int, error) {
 	return i, nil
 }
 
-// panel lists every state of the text, one a line with its number, time
-// and the command that made it. * marks the state the text is at, and
-// (from N) a state that does not follow the one before it.
+// panel lists every state of the text.
 func (m *Module) panel(states []api.State) *api.Panel {
-	lines := make([]string, len(states))
-	for i, st := range states {
-		mark := " "
-		if st.Current {
+	rows := make([]int, len(states))
+	for i := range rows {
+		rows[i] = i
+	}
+	return m.show(states, rows, slices.IndexFunc(states, func(st api.State) bool { return st.Current }))
+}
+
+// show lists the states in rows, one a line with its number, time and the
+// command that made it. * marks the one on line at, and in a list of every
+// state (from N) one that does not follow the one before it.
+func (m *Module) show(states []api.State, rows []int, at int) *api.Panel {
+	m.rows = rows
+	lines := make([]string, len(rows))
+	for n, i := range rows {
+		mark, st := " ", states[i]
+		if n == at {
 			mark = "*"
 		}
 		if i == 0 {
-			lines[i] = mark + " 0            the text before any change"
+			lines[n] = mark + " 0            the text before any change"
 			continue
 		}
-		lines[i] = fmt.Sprintf("%s %d  %s  %s", mark, i, st.Time.Format("15:04:05"), st.Label)
-		if st.Parent != i-1 {
-			lines[i] += fmt.Sprintf("  (from %d)", st.Parent)
+		lines[n] = fmt.Sprintf("%s %d  %s  %s", mark, i, st.Time.Format("15:04:05"), st.Label)
+		if st.Parent != i-1 && len(rows) == len(states) {
+			lines[n] += fmt.Sprintf("  (from %d)", st.Parent)
 		}
 	}
 	return &api.Panel{Unnumbered: true, Title: title, Text: strings.Join(lines, "\n"), Keys: keys}

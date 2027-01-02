@@ -80,11 +80,14 @@ func replace(old, new string) kernel.Edit {
 	return kernel.Edit{Start: pre, End: len(old) - suf, Text: new[pre : len(new)-suf]}
 }
 
-// reloaded are the edits that turn old into the file's text new, by line, so
-// marks and the history of the lines that stay hold.
-func reloaded(old, new string) []kernel.Edit {
+// lineEdits turn old into new line by line, so marks and the history of the
+// lines that stay hold (B636).
+func lineEdits(old, new string) []kernel.Edit { return kernelEditsOf(diff.Edits(old, new)) }
+
+// kernelEditsOf are a module's edits as the kernel takes them.
+func kernelEditsOf(edits []api.Edit) []kernel.Edit {
 	var out []kernel.Edit
-	for _, ed := range diff.Edits(old, new) {
+	for _, ed := range edits {
 		out = append(out, kernel.Edit{Start: ed.Start, End: ed.End, Text: ed.Text})
 	}
 	return out
@@ -288,24 +291,26 @@ func (e *Session) travel(b *buffer, tr api.Travel) {
 		e.message = err.Error()
 		return
 	}
-	e.scrub(b, ids[len(ids)-1])
-	target, _ := b.text.At(ids[tr.To])
-	now := b.text.Snapshot()
-	old, new := now.Slice(0, now.Len()), target.Slice(0, target.Len())
-	if old == new {
-		e.message = fmt.Sprintf("the text is already state %d", tr.To)
-		return
+	edits, what := kernelEditsOf(tr.Edits), fmt.Sprintf("part of state %d", tr.To)
+	if len(edits) == 0 {
+		e.scrub(b, ids[len(ids)-1])
+		target, _ := b.text.At(ids[tr.To])
+		now := b.text.Snapshot()
+		edits, what = lineEdits(now.Slice(0, now.Len()), target.Slice(0, target.Len())), fmt.Sprintf("state %d", tr.To)
+		if len(edits) == 0 {
+			e.message = fmt.Sprintf("the text is already state %d", tr.To)
+			return
+		}
 	}
-	ed := replace(old, new)
 	t := kernel.Transaction{
-		Base: now.Version(), Origin: e.origin, Label: "restore " + strconv.Itoa(tr.To), Time: e.now(),
-		Edits: []kernel.Edit{ed},
+		Base: b.text.Snapshot().Version(), Origin: e.origin, Label: "restore " + strconv.Itoa(tr.To), Time: e.now(),
+		Edits: edits,
 	}
 	if err := b.text.Apply(t); err != nil {
 		e.message = err.Error()
 		return
 	}
 	b.head = b.text.Head()
-	b.pushChange(ed.Start)
-	e.message = fmt.Sprintf("restored state %d as a new state", tr.To)
+	b.pushChange(edits[0].Start)
+	e.message = fmt.Sprintf("restored %s as a new state", what)
 }

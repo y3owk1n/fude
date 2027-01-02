@@ -580,10 +580,12 @@ type Part struct {
 // about for 0, to the state To, by its place in States. Each window on the
 // buffer moves its cursor to where the state's last change starts. New
 // makes that state's text the newest state, as a new state on top of the
-// newest, so no state is lost (B31, B328).
+// newest, so no state is lost (B31, B328). With Edits, New makes only those
+// on the text as it is, to restore part of the state (B638).
 type Travel struct {
 	Buffer, To int
 	New        bool
+	Edits      []Edit
 }
 
 // Confirm is a yes or no question a call asks. A Write's call asks it with

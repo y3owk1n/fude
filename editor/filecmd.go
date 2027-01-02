@@ -35,7 +35,7 @@ func (e *Session) revert(b *buffer, label string) error {
 		}
 		if known {
 			b.text.Goto(id)
-		} else if err := b.text.Apply(kernel.Transaction{Base: now.Version(), Origin: e.origin, Label: label, Time: e.now(), Edits: reloaded(old, text)}); err != nil {
+		} else if err := b.text.Apply(kernel.Transaction{Base: now.Version(), Origin: e.origin, Label: label, Time: e.now(), Edits: lineEdits(old, text)}); err != nil {
 			return err
 		}
 		b.head = b.text.Head()

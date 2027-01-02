@@ -141,3 +141,36 @@ func TestB637UndoPart(t *testing.T) {
 		}
 	}
 }
+
+// B638
+func TestB638TimelineOfLines(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f")
+	editortest.Change(t, path, "one\ntwo\nthree\n")
+	e := editortest.Open(t, path)
+	e.Use(timeline.New())
+	// States 1 and 4 change line 2, and the others lines around it.
+	editortest.Feed(e, "jAa<Esc>ggOzero<Esc>GAc<Esc>3G0cwnew<Esc>GAd<Esc>:3timeline<CR>")
+	lines := strings.Split(editortest.Text(e), "\n")
+	if len(lines) != 3 || !strings.HasPrefix(lines[0], "  0") || !strings.HasPrefix(lines[1], "  1") || !strings.HasPrefix(lines[2], "* 4") {
+		t.Fatalf(":3timeline listed %q, want states 0, 1 and 4", lines)
+	}
+	editortest.Feed(e, "ggd")
+	if want := "@@ -1 +1 @@\n-two\n+new"; editortest.Text(e) != want {
+		t.Errorf("d on state 0 showed %q, want %q", editortest.Text(e), want)
+	}
+	// <CR> restores only those lines, as a new state.
+	editortest.Feed(e, ":q<CR>2G<CR>")
+	if lines = strings.Split(editortest.Text(e), "\n"); len(lines) != 4 || !strings.HasPrefix(lines[3], "* 6") || !strings.HasSuffix(lines[3], "restore 1") {
+		t.Errorf("after <CR> the window lists %q, want a new state 6", lines)
+	}
+	if editortest.Feed(e, ":q<CR>"); editortest.Text(e) != "zero\none\ntwoa\nthreecd" {
+		t.Errorf("<CR> on state 1 left %q", editortest.Text(e))
+	}
+	// A selection is a range too, and the whole timeline is still there.
+	if editortest.Feed(e, "ggVj:timeline<CR>"); len(strings.Split(editortest.Text(e), "\n")) != 2 {
+		t.Errorf("a selection's timeline listed %q, want states 0 and 2", editortest.Text(e))
+	}
+	if editortest.Feed(e, ":q<CR>:timeline<CR>"); len(strings.Split(editortest.Text(e), "\n")) != 7 {
+		t.Errorf(":timeline listed %q, want 7 states", editortest.Text(e))
+	}
+}

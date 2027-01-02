@@ -1816,6 +1816,9 @@ Where fude departs, the line says so and cites the departure in
   says why when the text has no older version, or when its last change also
   reaches past it. A module may register an operator that keeps its count
   this way.
+- B638 [2] `:timeline` with a range lists only the states that changed
+  those lines. In that window `d` diffs the lines at the state under the
+  cursor against now, and `<CR>` restores only the lines, as a new state.
 - B30 [2] `u` and `<C-r>` move along the current branch, as `:undo` and
   `:redo` do. An edit after an undo starts a new branch and keeps the old
   one.

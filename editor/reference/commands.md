@@ -1579,6 +1579,13 @@ line: its number, the time it was made and the command that made it.
 State 0 is the text before any change. A `*` marks the current state, and
 a state made from one other than the line above it says which.
 
+With a range, as `:'<,'>timeline` from a selection, it lists only the
+states that changed those lines. `d` and `<CR>` then diff and restore only
+the lines, and the rest of the file stays as it is. `[` and `]` move whole
+texts, so they do nothing there. The list stops at the change that wrote
+the lines, or at one that reaches past them. Deleting a whole line at the
+range's edge does not count as a change to it.
+
 In the window:
 
 - `[` and `]` go one state back or forward from the one under the cursor.
