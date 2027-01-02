@@ -89,7 +89,7 @@ Its other four methods do nothing here. `Event` and `Callback` return an empty `
 - `keys.pending` with the command being typed when it changes.
 - `terminal.exited` when a program its `Terminal` ran ends.
 - `lsp.attached` once a server is ready for a buffer.
-- `lsp.published` with a server's diagnostics for a buffer as sent, in `params` with the server's `encoding`.
+- `lsp.published` with a server's diagnostics for a buffer as sent, in `params` with the server's `encoding`, and `asked`, `true` for those fude asked for, which the server sends apart from those it publishes.
 - `lsp.detached` when a server leaves a buffer.
 - `lsp.changed` when a server starts, is ready, stops, fails or is disabled or enabled.
 - `lsp.refresh` for each buffer of a server that asks to be asked again, with what for, such as `codeLens`.

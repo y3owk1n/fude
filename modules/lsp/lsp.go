@@ -96,7 +96,7 @@ const limit = 1000
 type Module struct {
 	mu       sync.Mutex
 	search   uint32                             // the newest workspace symbol search
-	diags    map[string]map[string][]diagnostic // by buffer, by server, its diagnostics
+	diags    map[string]map[origin][]diagnostic // by buffer, by origin, its diagnostics
 	notes    map[string]bool                    // by buffer, diagnostic_notes was on when it last drew
 	ids      int                                // the last decoration id given
 	menu     []action                           // the code actions the menu shows
@@ -107,7 +107,7 @@ type Module struct {
 
 // New returns lsp.
 func New() *Module {
-	return &Module{diags: map[string]map[string][]diagnostic{}, notes: map[string]bool{}}
+	return &Module{diags: map[string]map[origin][]diagnostic{}, notes: map[string]bool{}}
 }
 
 func (m *Module) Name() string { return "lsp" }

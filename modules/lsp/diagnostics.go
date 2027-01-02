@@ -25,6 +25,14 @@ type diagnostic struct {
 	id         int // its decoration, which moves with edits
 }
 
+// origin is where diagnostics came from. A server may publish some, such as
+// its compiler's, and answer with others when asked, and neither replaces the
+// other (B470).
+type origin struct {
+	server string
+	asked  bool
+}
+
 // severities are the styles of diagnostics, and signs their letters, by
 // the protocol's severity.
 var (
@@ -64,16 +72,17 @@ func (m *Module) published(res *api.Result, s api.Scope) {
 		ds = append(ds, diagnostic{raw: raw, severity: d.Severity, message: d.Message, source: d.Source, code: strings.Trim(string(d.Code), `"`), start: lsp.Offset(s.Text, d.Range.Start, enc), end: lsp.Offset(s.Text, d.Range.End, enc)})
 	}
 	if m.diags[buf] == nil {
-		m.diags[buf] = map[string][]diagnostic{}
+		m.diags[buf] = map[origin][]diagnostic{}
 	}
-	m.diags[buf][s.About["server"]] = ds
+	m.diags[buf][origin{s.About["server"], s.About["asked"] == "true"}] = ds
 	m.redraw(res, s, buf)
 }
 
 // detached drops a server's diagnostics for the buffer it left.
 func (m *Module) detached(res *api.Result, s api.Scope, server string) {
 	buf := s.About["buffer"]
-	delete(m.diags[buf], server)
+	delete(m.diags[buf], origin{server, false})
+	delete(m.diags[buf], origin{server, true})
 	m.redraw(res, s, buf)
 }
 
