@@ -145,6 +145,10 @@ func init() {
 			first, last := x.rangeOrAll()
 			return m.sortLines(first, last, x.arg)
 		}},
+		{Command{"uniq", []string{"uni"}, "[!][i][u][r] [/{pattern}/]", "keeps one of each run of equal lines, by what follows pattern, or by its match with r. ! keeps only lines that repeat, u only those that do not, and i ignores case. Without a range, every line"}, func(m *Machine, x exCall) error {
+			first, last := x.rangeOrAll()
+			return m.uniqLines(first, last, x.arg)
+		}},
 		{Command{"undo", []string{"u"}, "", "undoes a change, as u does"}, func(m *Machine, x exCall) error {
 			if x.arg != "" {
 				return errors.New(":undo takes no argument")
@@ -386,18 +390,19 @@ func lines(t Text, from, to int) (Range, error) {
 	return Range{First: t.LineStart(max(from-1, 0)), Last: t.LineStart(max(to-1, 0)), Zero: to == 0}, nil
 }
 
-// sortFlags reads the argument of :sort: its flags, and the pattern between
-// two of any character but a letter, with the flags on either side of it.
-// An empty pattern is last, the last search.
-func sortFlags(arg, last string) (flags, pat string, err error) {
+// sortFlags reads the argument of name, :sort or :uniq: its flags, each one
+// of known, and the pattern between two of any character but a letter, with
+// the flags on either side of it. An empty pattern is last, the last
+// search.
+func sortFlags(name, known, arg, last string) (flags, pat string, err error) {
 	flags, reverse := strings.CutPrefix(arg, "!")
 	if i := strings.IndexFunc(flags, func(r rune) bool { return r != ' ' && !unicode.IsLetter(r) }); i >= 0 {
 		parts := splitDelim(flags[i+1:], flags[i])
 		pat, flags = cmp.Or(parts[0], last), flags[:i]+strings.Join(parts[1:], "")
 	}
 	flags = strings.ReplaceAll(flags, " ", "")
-	if i := strings.IndexFunc(flags, func(r rune) bool { return !strings.ContainsRune("inur", r) }); i >= 0 {
-		return "", "", fmt.Errorf(":sort has no flag %s", flags[i:])
+	if i := strings.IndexFunc(flags, func(r rune) bool { return !strings.ContainsRune(known, r) }); i >= 0 {
+		return "", "", fmt.Errorf("%s has no flag %s", name, flags[i:])
 	}
 	if reverse {
 		flags += "!"
@@ -410,21 +415,88 @@ func sortFlags(arg, last string) (flags, pat string, err error) {
 // to ignore case and u to keep one of each run of equal lines. With a
 // pattern, lines sort by what follows its match, or with r by the match.
 func (m *Machine) sortLines(first, last int, arg string) error {
-	flags, pat, err := sortFlags(arg, m.search.pattern)
+	flags, pat, err := sortFlags(":sort", "inur", arg, m.search.pattern)
 	if err != nil {
 		return err
 	}
+	end := LineEnd(m.h.Text(), last)
+	lines, err := m.withKeys(first, end, flags, pat)
+	if err != nil {
+		return err
+	}
+	number := func(l string) (int, bool) {
+		n, err := strconv.Atoi(firstNumber.FindString(l))
+		return n, err == nil
+	}
+	compare := func(a, b keyedLine) int {
+		if strings.Contains(flags, "n") {
+			// A line without a number goes before the ones with one.
+			x, okx := number(a.key)
+			y, oky := number(b.key)
+			if c := cmp.Compare(btoi(okx), btoi(oky)); c != 0 || !okx {
+				return c
+			}
+			return cmp.Compare(x, y)
+		}
+		return compareText(a.key, b.key, flags)
+	}
+	slices.SortStableFunc(lines, compare)
+	if strings.Contains(flags, "!") {
+		slices.Reverse(lines)
+	}
+	if strings.Contains(flags, "u") {
+		lines = slices.CompactFunc(lines, func(a, b keyedLine) bool { return compareText(a.text, b.text, flags) == 0 })
+	}
+	return m.replaceLines(first, end, lines, ":sort")
+}
+
+// uniqLines keeps one of each run of equal lines from first to last, as
+// :uniq does (B630). The flags in arg are u to keep only the lines that do
+// not repeat, ! only those that do, and i and r and a pattern as :sort
+// takes them.
+func (m *Machine) uniqLines(first, last int, arg string) error {
+	flags, pat, err := sortFlags(":uniq", "iur", arg, m.search.pattern)
+	if err != nil {
+		return err
+	}
+	end := LineEnd(m.h.Text(), last)
+	lines, err := m.withKeys(first, end, flags, pat)
+	if err != nil {
+		return err
+	}
+	var kept []keyedLine
+	for i := 0; i < len(lines); {
+		j := i + 1
+		for j < len(lines) && compareText(lines[i].key, lines[j].key, flags) == 0 {
+			j++
+		}
+		switch repeats := j > i+1; {
+		case strings.Contains(flags, "!") && !repeats:
+		case !strings.Contains(flags, "!") && strings.Contains(flags, "u") && repeats:
+		default:
+			kept = append(kept, lines[i])
+		}
+		i = j
+	}
+	return m.replaceLines(first, end, kept, ":uniq")
+}
+
+// keyedLine is a line and the part of it :sort and :uniq compare.
+type keyedLine struct{ text, key string }
+
+// withKeys returns the lines of [first, end), each with what follows pat's
+// match on it as its key, or the match with r in flags, or the whole line
+// without pat.
+func (m *Machine) withKeys(first, end int, flags, pat string) ([]keyedLine, error) {
 	t := m.h.Text()
-	end := LineEnd(t, last)
-	type line struct{ text, key string }
-	var lines []line
+	var lines []keyedLine
 	for _, l := range strings.Split(t.Slice(first, end), "\n") {
-		lines = append(lines, line{l, l})
+		lines = append(lines, keyedLine{l, l})
 	}
 	if pat != "" {
 		p, err := m.compile(pat)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for i, ls := 0, first; i < len(lines); i++ {
 			// A line with no match sorts as an empty one.
@@ -440,43 +512,35 @@ func (m *Machine) sortLines(first, last int, arg string) error {
 			ls = le + 1
 		}
 	}
-	text := func(a, b string) int {
-		if strings.Contains(flags, "i") {
-			a, b = strings.ToLower(a), strings.ToLower(b)
-		}
-		return strings.Compare(a, b)
+	return lines, nil
+}
+
+// compareText compares a and b, ignoring case with i in flags.
+func compareText(a, b, flags string) int {
+	if strings.Contains(flags, "i") {
+		a, b = strings.ToLower(a), strings.ToLower(b)
 	}
-	number := func(l string) (int, bool) {
-		n, err := strconv.Atoi(firstNumber.FindString(l))
-		return n, err == nil
-	}
-	compare := func(a, b line) int {
-		if strings.Contains(flags, "n") {
-			// A line without a number goes before the ones with one.
-			x, okx := number(a.key)
-			y, oky := number(b.key)
-			if c := cmp.Compare(btoi(okx), btoi(oky)); c != 0 || !okx {
-				return c
-			}
-			return cmp.Compare(x, y)
-		}
-		return text(a.key, b.key)
-	}
-	slices.SortStableFunc(lines, compare)
-	if strings.Contains(flags, "!") {
-		slices.Reverse(lines)
-	}
-	if strings.Contains(flags, "u") {
-		lines = slices.CompactFunc(lines, func(a, b line) bool { return text(a.text, b.text) == 0 })
-	}
+	return strings.Compare(a, b)
+}
+
+// replaceLines puts lines in place of [first, end), for the command label,
+// with the cursor at their start. With none, the lines there go.
+func (m *Machine) replaceLines(first, end int, lines []keyedLine, label string) error {
 	out := make([]string, len(lines))
 	for i, l := range lines {
 		out[i] = l.text
 	}
-	if err := m.apply([]Edit{{Start: first, End: end, Text: strings.Join(out, "\n")}}, ":sort"); err != nil {
+	if len(lines) == 0 {
+		if end < m.h.Text().Len() {
+			end++
+		} else if first > 0 {
+			first--
+		}
+	}
+	if err := m.apply([]Edit{{Start: first, End: end, Text: strings.Join(out, "\n")}}, label); err != nil {
 		return err
 	}
-	m.h.SetCursor(first)
+	m.h.SetCursor(LineStart(m.h.Text(), first))
 	return nil
 }
 

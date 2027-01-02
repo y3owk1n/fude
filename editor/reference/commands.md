@@ -578,8 +578,8 @@ the start of the range's first line. The flags are:
 - `i` ignores case.
 - `n` sorts by the first number in each line, with lines that have none
   first, in their order.
-- `u` keeps the first of lines that sort the same, so with `n` that is the
-  same number.
+- `u` keeps one of each run of equal lines once they are sorted. With `i`,
+  lines that differ only in case are equal.
 - `/pattern/` sorts by what follows its match on each line, and with `r` by
   the match itself. A line with no match sorts as an empty one.
 - `!` reverses the order, and comes before the other flags.
@@ -710,6 +710,30 @@ Undoes one change, as `u` does. It takes no argument.
 
 ```keys
 "|ab" "x:undo<CR>" "|ab"
+```
+
+## :uniq
+
+Keeps the first of each run of equal lines, in its range or in every
+line. Equal lines with others between them stay, and `:sort u` drops those
+too. The cursor goes to the start of the range's first
+line. The flags are:
+
+- `i` ignores case.
+- `/pattern/` compares what follows its match on each line, and with `r`
+  the match itself.
+- `u` keeps only the lines that do not repeat.
+- `!` keeps only the first of the lines that do, and comes before the
+  other flags.
+
+Any other flag stops the command.
+
+```keys
+"a\na\nb\n|a" ":uniq<CR>" "|a\nb\na"
+"a\na\nb\n|a" ":uniq!<CR>" "|a"
+"a\na\nb\n|a" ":uniq u<CR>" "|b\na"
+"a\nA\n|b" ":uniq i<CR>" "|a\nb"
+"1 a\n2 a\n|3 b" ":uniq /\\d/<CR>" "|1 a\n3 b"
 ```
 
 ## :version
