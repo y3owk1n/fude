@@ -700,11 +700,14 @@ type fileEdits struct {
 }
 
 // workspaceFiles reads a workspace edit's changes and document changes, by
-// the URI of the file each edits.
+// the URI of the file each edits. A file it creates has no edits of its
+// own, and opens as a buffer not yet written (B617).
 func workspaceFiles(raw json.RawMessage) (map[string]fileEdits, error) {
 	var w struct {
 		Changes         map[string][]textEdit `json:"changes"`
 		DocumentChanges []struct {
+			Kind         string `json:"kind"`
+			URI          string `json:"uri"`
 			TextDocument struct {
 				URI     string `json:"uri"`
 				Version *int   `json:"version"`
@@ -720,6 +723,13 @@ func workspaceFiles(raw json.RawMessage) (map[string]fileEdits, error) {
 		files[uri] = fileEdits{edits: edits}
 	}
 	for _, d := range w.DocumentChanges {
+		switch d.Kind {
+		case "create":
+			files[d.URI] = fileEdits{}
+			continue
+		case "rename", "delete":
+			return nil, fmt.Errorf("the edit would %s a file, so none of it was made", d.Kind)
+		}
 		files[d.TextDocument.URI] = fileEdits{d.Edits, d.TextDocument.Version}
 	}
 	return files, nil

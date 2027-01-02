@@ -64,10 +64,12 @@ import (
 // deletes, and puts a line at the top of a Go file before it is renamed.
 // With refresh it asks for three things to be asked again at once. With
 // import, banana adds an import at the top, and apricot once resolved. With
-// related, a diagnostic says where another is and that its text is unused.
-// With say, it shows two messages, the second meant for a log, and with
-// question it asks one with two answers. With page it asks fude to show a
-// web page, and with file the third byte of the document's second line.
+// split, rename makes a file new.go beside the document instead, and with
+// drop it deletes the document. With related, a diagnostic says where
+// another is and that its text is unused. With say, it shows two messages,
+// the second meant for a log, and with question it asks one with two
+// answers. With page it asks fude to show a web page, and with file the
+// third byte of the document's second line.
 // With ask, it asks fude fake/ask when a document opens, and with note it
 // sends fude fake/note.
 // A whole text a change sends becomes the document's.
@@ -194,6 +196,21 @@ func TestFakeServer(t *testing.T) {
 			reply(m.ID, found)
 		case "textDocument/rename":
 			uri := m.Params.TextDocument.URI
+			made := strings.TrimSuffix(uri, "a.go") + "new.go"
+			if slices.Contains(offers, "split") {
+				reply(m.ID, map[string]any{"documentChanges": []any{
+					map[string]any{"kind": "create", "uri": made},
+					map[string]any{"textDocument": map[string]any{"uri": made, "version": nil}, "edits": []any{map[string]any{"range": span(0, 0, 0), "newText": "moved"}}},
+				}})
+				break
+			}
+			if slices.Contains(offers, "drop") {
+				reply(m.ID, map[string]any{"documentChanges": []any{
+					map[string]any{"textDocument": map[string]any{"uri": uri, "version": nil}, "edits": []any{map[string]any{"range": span(0, 0, 0), "newText": "gone"}}},
+					map[string]any{"kind": "delete", "uri": uri},
+				}})
+				break
+			}
 			var edits []any
 			for line, l := range strings.Split(opened[uri], "\n") {
 				if i := strings.Index(l, "target"); i >= 0 {
@@ -1386,6 +1403,29 @@ func TestB616ServerMessages(t *testing.T) {
 	})
 	if feed(e, ":lsp answer<CR>"); e.Message() != "no language server asks anything" {
 		t.Errorf("with no question left, :lsp answer said %q", e.Message())
+	}
+}
+
+// B617
+func TestB617EditMakesFile(t *testing.T) {
+	t.Setenv("FUDE_FAKE_OFFER", "split")
+	path := filepath.Join(t.TempDir(), "a.go")
+	e, log := withServerAt(t, path, "target\n", "utf-8")
+	e.Use(buffersmod.New())
+	heard(t, log, `"method":"textDocument/didOpen"`, 1)
+	feed(e, ":rename x<CR>")
+	settle(t, e, func() bool { feed(e, ":b new.go<CR>"); return text(e) == "moved" })
+	if _, err := os.Stat(filepath.Join(filepath.Dir(path), "new.go")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the edit wrote new.go: %v", err)
+	}
+	// An edit that deletes a file changes nothing.
+	t.Setenv("FUDE_FAKE_OFFER", "drop")
+	e, log = withServer(t, "target\n", "utf-8")
+	heard(t, log, `"method":"textDocument/didOpen"`, 1)
+	feed(e, ":rename x<CR>")
+	settle(t, e, func() bool { return strings.Contains(e.Message(), "would delete a file") })
+	if text(e) != "target" {
+		t.Errorf("the edit left %q, want none of it made", text(e))
 	}
 }
 

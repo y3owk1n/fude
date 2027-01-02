@@ -2666,6 +2666,8 @@ Where fude departs, the line says so and cites the departure in
   `lsp.message`.
 - B623 [5] A server that asks to show a web page opens it in the browser, and
   a file in fude at the place it names. fude opens nothing else for a server.
+- B617 [5] A server's edit may create a file, which opens as a buffer not yet
+  written. One that renames or deletes a file is refused whole.
 - B475 [5] fude watches no files, but tells language servers of the
   files it changes and finds changed (N53). A server hears of each file
   fude writes, each open file it finds changed on disk, and each the
