@@ -85,6 +85,12 @@ func (e *Session) onLoop(scope *api.Scope) {
 		}
 		return "", false
 	}
+	scope.Trace = func(id, start, end int, lines bool) ([]api.Part, bool) {
+		if b, err := e.buffer(id); err == nil {
+			return b.trace(start, end, lines)
+		}
+		return nil, true
+	}
 }
 
 // quitting tells the modules that fude quits. It runs on the loop, before

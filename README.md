@@ -80,7 +80,7 @@ fude main.go
 
 - **Edit.** `daf` deletes the function you are in and `cia` changes an argument, in every language with a grammar.
 - **Find.** `:pick files` and `:pick grep` search with a live preview.
-- **Rewind.** `:timeline` lists every state of the file, diffs any of them and restores one.
+- **Rewind.** `:timeline` lists every state of the file, diffs any of them and restores one. `gzaf` puts only the function you are in back to its previous version.
 - **Ask.** Type part of a command and pause, and key hints show what can follow. `:h guide-start` opens the guide.
 
 ## Built in
@@ -88,7 +88,7 @@ fude main.go
 | Area | What you get |
 | :--- | :----------- |
 | **Editing** | Jump by label with `s`, edit every match with `<C-n>`, folds, surround, macros, abbreviations, `:s` with a live preview |
-| **Timeline** | Branching undo, `:earlier 10m`, `:timeline` to diff and restore, `:recover` after a crash |
+| **Timeline** | Branching undo, `:earlier 10m`, `:timeline` to diff and restore, `gz` to undo one function or line, `:recover` after a crash |
 | **Syntax** | tree-sitter with 49 grammars built on first use, `daf` and `cia`, the enclosing function pinned on top |
 | **Language servers** | Several per file, hover, references, code actions with a preview, inlay hints, completion, semantic colours, code lenses, call hierarchies |
 | **Debugging** | DAP adapters, breakpoints, stepping and a panel of frames and variables |

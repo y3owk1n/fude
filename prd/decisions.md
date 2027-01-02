@@ -1933,7 +1933,10 @@ edited file in fude's state folder, readable by its owner only, where the log
 held only the text that changed.
 
 The change is stored as a line diff, and not as one edit from the first
-difference to the last, so a range can be followed back through it.
+difference to the last, so a range can be followed back through it (B636).
+Over the git history of five of fude's files, with each commit as one outside
+change, 70 of 111 functions gave their previous version and 40 refused. The
+other one stopped early. None gave wrong text.
 
 A line diff of two texts that share little took memory that grew with the
 square of their lines, 251MB for 2,000 of them. It now gives up after 4,000

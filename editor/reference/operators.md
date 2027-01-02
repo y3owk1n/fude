@@ -192,6 +192,23 @@ Comments the lines the target covers. The comment module gives it.
   object.
 - A file with no comment syntax gets a message and stays as it was.
 
+## gz{motion}
+
+Puts the text the target covers back to what it was before it last
+changed. Later edits elsewhere stay. `u` undoes the newest change instead,
+wherever it is. The timeline module gives it.
+
+- `gzaf` puts back the function at the cursor, and `gzz` the line.
+- `gz` again, or `.`, goes one version further back. `3gzaf` goes back 3.
+- It is a change, so `u` undoes it.
+- It works on text from earlier sessions, as the timeline does.
+- With no older version, as for text that came in one piece, it says "no
+  older version of this text".
+- When the last change also reaches past the target, it changes nothing
+  and says so. A larger target may cover it.
+- Deleting a whole line at the target's edge does not count as a change
+  to it.
+
 ## zf{motion}
 
 Closes a fold over the lines the target covers, and opens any closed fold

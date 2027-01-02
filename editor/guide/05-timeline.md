@@ -28,6 +28,16 @@ it. In its window:
 - `<CR>` restores it. A restore is a new state on top of the newest, so
   the states after the restored one stay.
 
+## Undoing one thing
+
+`u` undoes the newest change, wherever it is. `gz` puts back only the text
+it covers, and leaves the rest of the file as it is.
+
+- `gzaf` puts the function at the cursor back to its previous version, and
+  `gzz` does the same for the line.
+- `gz` again, or `.`, goes further back. `3gzaf` goes back 3 versions.
+- It is a change, so `u` undoes it.
+
 ## After a crash
 
 The timeline is written as changes are made.

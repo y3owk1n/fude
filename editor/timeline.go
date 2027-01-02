@@ -246,6 +246,28 @@ func (b *buffer) stateText(i int) (string, bool) {
 	return t.Slice(0, t.Len()), true
 }
 
+// trace follows a range of b's text back through its states (B636).
+func (b *buffer) trace(start, end int, lines bool) ([]api.Part, bool) {
+	if start < 0 || end < start || end > b.text.Snapshot().Len() {
+		return nil, true
+	}
+	parts, whole := b.text.Trace(start, end, lines)
+	at := map[kernel.NodeID]int{}
+	for i, id := range states(b) {
+		at[id] = i
+	}
+	out := make([]api.Part, len(parts))
+	for i, p := range parts {
+		state, ok := at[p.ID]
+		if !ok {
+			// The state the open undo group makes.
+			state = len(at)
+		}
+		out[i] = api.Part{State: state, Start: p.Start, End: p.End, Text: p.Text}
+	}
+	return out, whole
+}
+
 // travel moves b's text as tr asks: to a state, or with New making a
 // state's text the newest state, on top of the newest (B31, B328).
 func (e *Session) travel(b *buffer, tr api.Travel) {

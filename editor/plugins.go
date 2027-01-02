@@ -1494,6 +1494,9 @@ func (e *Session) register(p api.Module, r api.Registration) {
 			s.vim.Operator(r.Name, r.Chars, func(t vim.Text, start, end int, lines bool, chars []string) []vim.Edit {
 				return s.runChars(p, r, t, start, end, lines, chars)
 			})
+			if r.Counts {
+				s.vim.Counts(r.Name)
+			}
 		})
 	case api.Object:
 		e.pluginBindings = append(e.pluginBindings, vim.Binding{Kind: "object", Keys: r.Name, Help: r.Help})
@@ -1573,6 +1576,9 @@ func (s *Session) runChars(p api.Module, r api.Registration, t vim.Text, start, 
 	scope := s.scope(p, s.win.buf, t)
 	if len(chars) > 0 {
 		scope.About["chars"] = strings.Join(chars, "")
+	}
+	if r.Counts {
+		scope.About["count"] = strconv.Itoa(s.vim.Times())
 	}
 	edits, _, _ := s.run(p, r.ID, scope, start, end, linewise)
 	return edits
@@ -1663,6 +1669,7 @@ func (e *Session) sharedScope(b *buffer, t api.Text) api.Scope {
 	s.Messages = func() []string { return nil }
 	s.Register = func(rune) (string, bool, error) { return "", false, nil }
 	s.StateText = func(int, int) (string, bool) { return "", false }
+	s.Trace = func(int, int, int, bool) ([]api.Part, bool) { return nil, true }
 	s.Registers = func() []api.RegisterText { return nil }
 	s.Search = func() (string, bool) { return "", true }
 	s.Recording = func() string { return "" }
