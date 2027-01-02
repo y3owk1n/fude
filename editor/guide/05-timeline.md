@@ -35,10 +35,17 @@ The timeline is written as changes are made.
 - When a file opens with changes that were never written, fude says so,
   and `:recover` brings them back.
 - Leaving them keeps them on the timeline as a branch.
-- The timeline of a file carries over from session to session while the
-  file on disk is the one fude last wrote.
-- fude deletes it when the file changes outside fude, and 30 days after
-  the last change to it.
+
+## Changes made outside fude
+
+When another program changes a file, as `git pull` does, the change joins
+the file's timeline as one state, and `u` undoes it.
+
+- It does not matter whether fude had the file open.
+- A file changed back to a text fude saved goes to that state again, so
+  switching between branches does not fill the timeline.
+- A file over 1MB that changes while fude has it closed starts a new
+  timeline.
 
 ## Storage
 
@@ -47,6 +54,10 @@ The timeline is written as changes are made.
 - `fude storage clean` deletes the ones fude makes again.
 - `fude storage clean --force` deletes the timelines too, after it says
   what that loses.
+- Beside each timeline fude keeps a compressed copy of the file as it was
+  last saved.
+- fude deletes a timeline 30 days after its last change. When all of them
+  take over 50MB, it deletes the oldest first.
 
 ## Restarting
 

@@ -1829,17 +1829,24 @@ Where fude departs, the line says so and cites the departure in
   those keys and `:restore` or `:diff` with no number say "not in a
   timeline".
 - B32 [2] Any two nodes can be diffed.
-- B33 [2] The timeline persists across sessions when the file on disk still
-  matches the last saved node, for 30 days after its last change (B382).
+- B33 [2] The timeline persists across sessions, for 30 days after its last
+  change (B382).
 - B198 [2] Closing a file at its last save cuts a timeline log over 1MB to
   the newest changes on the way to that save that fit in 1MB (N26). Opening
   a file cuts its log the same way when the last session ended without
   closing it and left no changes to recover. The timeline that is left
   persists as B33 says.
-- B382 [2] Opening a file whose text no longer matches its timeline log
-  deletes the log, and the next change starts a new one. A file that is
-  only read gets no log. When fude starts, it deletes the timeline logs no session has
-  written for 30 days (N41).
+- B635 [2] When another program changes a file, the change joins the
+  file's timeline as one state labelled `changed outside fude`, whether
+  fude had the file open or not, and `u` undoes it. A file changed back to
+  a text fude saved goes to that state instead, so switching between git
+  branches adds no state for a text it saw before. For this fude keeps one
+  compressed copy of each file's last saved text, for a text up to 1MB. A
+  longer text, and a file whose log has no copy, loses its timeline when it
+  changes while closed, and the next change starts a new one (D81).
+- B382 [2] A file that is only read gets no timeline log. When fude starts,
+  it deletes the logs no session has written for 30 days, then the oldest
+  while the logs and copies take over 50MB (N41).
 - B383 [2] `fude storage` lists each place fude keeps files between runs,
   with its path, its size and what it holds. `fude storage clean` deletes
   what fude makes again or never reads back: the compiled plugins, the

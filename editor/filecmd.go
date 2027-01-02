@@ -16,8 +16,10 @@ import (
 	"github.com/y3owk1n/fude/protocol/lsp"
 )
 
-// revert puts the text of b's file on disk in b, as one undo step.
-func (e *Session) revert(b *buffer) error {
+// revert puts the text of b's file on disk in b, as one undo step labelled
+// label. When the file changed outside fude back to a text fude saved, it goes
+// to that state instead (B635).
+func (e *Session) revert(b *buffer, label string) error {
 	if err := e.mayEdit(); err != nil {
 		return err
 	}
@@ -27,8 +29,13 @@ func (e *Session) revert(b *buffer) error {
 	}
 	now := b.text.Snapshot()
 	if old := now.Slice(0, now.Len()); old != text {
-		t := kernel.Transaction{Base: now.Version(), Origin: e.origin, Label: "reload", Time: e.now(), Edits: []kernel.Edit{replace(old, text)}}
-		if err := b.text.Apply(t); err != nil {
+		id, known := kernel.NodeID{}, false
+		if label == outside && b.log != nil {
+			id, known = b.log.At(text)
+		}
+		if known {
+			b.text.Goto(id)
+		} else if err := b.text.Apply(kernel.Transaction{Base: now.Version(), Origin: e.origin, Label: label, Time: e.now(), Edits: reloaded(old, text)}); err != nil {
 			return err
 		}
 		b.head = b.text.Head()
@@ -54,7 +61,7 @@ func (e *Session) reread(force bool) error {
 	case b.modified() && !force:
 		return fmt.Errorf("\"%s\" has unsaved changes, :e! drops them", b.file.path)
 	}
-	return e.revert(b)
+	return e.revert(b, "reload")
 }
 
 // writeTo writes b's text to path, leaving b on its own file, as :w path
@@ -381,7 +388,7 @@ func (e *Session) reloadChanged() {
 			b.file.warned = true
 			continue
 		}
-		if err := e.revert(b); err != nil {
+		if err := e.revert(b, outside); err != nil {
 			e.message = err.Error()
 			continue
 		}

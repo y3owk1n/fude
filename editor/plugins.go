@@ -43,7 +43,7 @@ func (e *Session) Load() {
 	go func() {
 		dir, err := timelineDir()
 		if err == nil {
-			err = timeline.Prune(dir, time.Now().Add(-timelineDays*24*time.Hour))
+			err = timeline.Prune(dir, time.Now().Add(-timelineDays*24*time.Hour), timeline.Room)
 		}
 		if err != nil {
 			trace.Record("file", err.Error(), 0)

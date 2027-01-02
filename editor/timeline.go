@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/y3owk1n/fude/api"
+	"github.com/y3owk1n/fude/api/diff"
 	"github.com/y3owk1n/fude/core/kernel"
 	"github.com/y3owk1n/fude/frontend/wire"
 	"github.com/y3owk1n/fude/vim"
@@ -78,6 +79,19 @@ func replace(old, new string) kernel.Edit {
 	}
 	return kernel.Edit{Start: pre, End: len(old) - suf, Text: new[pre : len(new)-suf]}
 }
+
+// reloaded are the edits that turn old into the file's text new, by line, so
+// marks and the history of the lines that stay hold.
+func reloaded(old, new string) []kernel.Edit {
+	var out []kernel.Edit
+	for _, ed := range diff.Edits(old, new) {
+		out = append(out, kernel.Edit{Start: ed.Start, End: ed.End, Text: ed.Text})
+	}
+	return out
+}
+
+// outside is the label of a change another program made to a file (B635).
+const outside = "changed outside fude"
 
 // panel shows p in a read-only window titled p.Title, in a split below or
 // a float in the middle of the screen, or in place of what the window of
@@ -165,7 +179,7 @@ func (e *Session) localKeys(b *buffer) *vim.Keymaps {
 // scratch shows text in a new read-only window titled title, placed where
 // says.
 func (e *Session) scratch(title, text, where string, numbered bool) {
-	b, _, err := openBuffer(e.newID(numbered), "")
+	b, _, err := e.openBuffer(e.newID(numbered), "")
 	if err != nil {
 		e.message = err.Error()
 		return

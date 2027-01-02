@@ -141,7 +141,7 @@ func sameLine(t kernel.Snapshot, p, q int) bool {
 }
 
 // openBuffer reads path into a buffer, and returns what to tell the user.
-func openBuffer(id int, path string) (*buffer, string, error) {
+func (e *Session) openBuffer(id int, path string) (*buffer, string, error) {
 	at := time.Now()
 	f, text, err := read(path)
 	trace.Since("file", fmt.Sprintf("read %q, %d bytes", path, len(text)), at, err)
@@ -174,10 +174,21 @@ func openBuffer(id int, path string) (*buffer, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	if b.text, err = kernel.Load(text, l.Head, l.Nodes, log); err != nil {
+	if b.text, err = kernel.Load(l.Text, l.Head, l.Nodes, log); err != nil {
 		return nil, "", fmt.Errorf("timeline of %s: %w", path, err)
 	}
 	b.log, b.saved, b.head, b.saves, b.unsaved = log, l.Head, l.Head, l.Saves, l.Unsaved
+	if l.Outside {
+		if l.Text != text {
+			tx := kernel.Transaction{Base: b.text.Snapshot().Version(), Origin: e.origin, Label: outside, Time: e.now(), Edits: reloaded(l.Text, text)}
+			if err := b.text.Apply(tx); err != nil {
+				return nil, "", fmt.Errorf("timeline of %s: %w", path, err)
+			}
+			b.head = b.text.Head()
+			msg = fmt.Sprintf("\"%s\" changed outside fude, u undoes that", path)
+		}
+		b.markSaved(b.text.Snapshot())
+	}
 	if l.Unsaved != (kernel.NodeID{}) {
 		msg = fmt.Sprintf("\"%s\" has changes a session did not save, :recover brings them back", path)
 	}
