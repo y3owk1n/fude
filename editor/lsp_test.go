@@ -61,7 +61,8 @@ import (
 // line up to the cursor, with a command. With files, it watches the Go
 // files under its root, hears of the Go files fude renames, creates and
 // deletes, and puts a line at the top of a Go file before it is renamed.
-// With refresh it asks for three things to be asked again at once.
+// With refresh it asks for three things to be asked again at once. With
+// import, banana adds an import at the top, and apricot once resolved.
 // With ask, it asks fude fake/ask when a document opens, and with note it
 // sends fude fake/note.
 // A whole text a change sends becomes the document's.
@@ -321,13 +322,17 @@ func TestFakeServer(t *testing.T) {
 			}
 			reply(m.ID, edits)
 		case "textDocument/completion":
-			reply(m.ID, map[string]any{"items": []any{
-				map[string]any{"label": "apple", "detail": "fruit", "documentation": "red fruit"},
-				map[string]any{"label": "apricot"},
-				map[string]any{"label": "banana"},
-			}})
+			apricot, banana := map[string]any{"label": "apricot"}, map[string]any{"label": "banana"}
+			if slices.Contains(offers, "import") {
+				banana["additionalTextEdits"] = []any{map[string]any{"range": span(0, 0, 0), "newText": "import banana\n"}}
+			}
+			reply(m.ID, map[string]any{"items": []any{map[string]any{"label": "apple", "detail": "fruit", "documentation": "red fruit"}, apricot, banana}})
 		case "completionItem/resolve":
-			reply(m.ID, map[string]any{"label": "apricot", "documentation": map[string]any{"kind": "markdown", "value": "**orange** fruit"}})
+			apricot := map[string]any{"label": "apricot", "documentation": map[string]any{"kind": "markdown", "value": "**orange** fruit"}}
+			if slices.Contains(offers, "import") {
+				apricot["additionalTextEdits"] = []any{map[string]any{"range": span(0, 0, 0), "newText": "import apricot\n"}}
+			}
+			reply(m.ID, apricot)
 		case "textDocument/hover":
 			p := m.Params.Position
 			value := fmt.Sprintf("```go\nfunc target()\n```\n---\n**hover** at %d:%d", p.Line, p.Character)
@@ -1278,6 +1283,29 @@ func TestB68CompletionDocs(t *testing.T) {
 	settle(t, e, func() bool { f, _ := e.Menu(); return f.Doc != "" })
 	if f, _ := e.Menu(); f.Doc != "orange fruit" {
 		t.Fatalf("apricot's documentation is %q, want it resolved", f.Doc)
+	}
+}
+
+// B613
+func TestB613CompletionImports(t *testing.T) {
+	t.Setenv("FUDE_FAKE_OFFER", "import")
+	for _, c := range [][2]string{
+		{"<C-n><C-n><C-y>", "import banana\nx banana"},
+		{"<C-n><C-n>(", "import banana\nx banana("},
+		// apricot's import comes only once the server resolves it.
+		{"<C-n><C-y>", "import apricot\nx apricot"},
+		{"<C-n><C-n><C-e>", "x ap"},
+	} {
+		e, log := withServer(t, "x ap\n", "utf-8")
+		heard(t, log, `"method":"textDocument/didOpen"`, 1)
+		feed(e, "A<C-x><C-o>")
+		settle(t, e, func() bool { _, shown := e.Menu(); return shown })
+		feed(e, c[0])
+		settle(t, e, func() bool { return text(e) == c[1] })
+		// The import is part of the insert's undo step.
+		if feed(e, "<Esc>u"); text(e) != "x ap" {
+			t.Errorf("u after %s left %q, want it undone in one step", c[0], text(e))
+		}
 	}
 }
 

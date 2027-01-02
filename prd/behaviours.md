@@ -2654,6 +2654,9 @@ Where fude departs, the line says so and cites the departure in
   `<C-n>` or `<C-p>`.
 - B68 [5] The selected completion's detail and documentation show beside
   the menu, resolved from the server when the item came without them.
+- B613 [5] Accepting a completion also makes the edits it needs elsewhere,
+  such as the import of what it names, resolved from the server when the item
+  came without them. They are part of the insert's undo step.
 - B475 [5] fude watches no files, but tells language servers of the
   files it changes and finds changed (N53). A server hears of each file
   fude writes, each open file it finds changed on disk, and each the

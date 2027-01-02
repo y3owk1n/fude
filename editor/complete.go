@@ -89,6 +89,9 @@ type menu struct {
 	raws   []json.RawMessage // each as its server sent it, to resolve
 	from   []*server         // the server each came from, nil for the other sources
 	asked  map[int]bool      // the items resolve was asked for
+	on     *buffer           // the buffer it completes in
+	t      kernel.Snapshot   // the text the items are for
+	kept   bool              // it closed with the item in the text, whose other edits are to come
 	shown  []wire.Item       // each as a frontend lays its row out (B560)
 	start  kernel.MarkID
 	typed  string // the word it replaced, the menu's last stop
@@ -251,7 +254,7 @@ func (e *Session) offer(keys string, t kernel.Snapshot, start int, sources []str
 	if e.vim.Mode() != vim.Insert || b.text.Snapshot().Version() != t.Version() || cur < start {
 		return
 	}
-	m := &menu{asked: map[int]bool{}, typed: t.Slice(start, cur)}
+	m := &menu{asked: map[int]bool{}, on: b, t: t, typed: t.Slice(start, cur)}
 	seen := map[string]bool{}
 	indent, unit := e.snippetIndent(b, t, start)
 	vars := e.snippetVars(b, start)
@@ -394,8 +397,9 @@ func (e *Session) showMenu() {
 	}
 }
 
-// resolve asks the server once for the documentation of item i of m, which
-// came without any, and shows it if the item is still selected.
+// resolve asks the server once for what item i of m came without: its
+// documentation, which shows if the item is still selected, and the edits it
+// makes elsewhere, made if the item was kept.
 func (e *Session) resolve(m *menu, i int) {
 	s := m.from[i]
 	if s == nil || m.asked[i] {
@@ -410,10 +414,48 @@ func (e *Session) resolve(m *menu, i int) {
 		if res == nil {
 			return
 		}
+		m.raws[i] = res
+		if m.kept && m.sel == i {
+			e.editElsewhere(m)
+		}
 		if m.docs[i] = readItem(res, ft).doc; e.completion.menu == m && m.sel == i {
 			e.showMenu()
 		}
 	})
+}
+
+// editElsewhere makes the edits the item kept from m makes away from the
+// cursor, such as the import of what it names, and reports whether it has
+// any. They are for the text when the servers were asked, so they move
+// through what was typed since, and join the insert's undo step (B613).
+func (e *Session) editElsewhere(m *menu) bool {
+	s := m.from[m.sel]
+	var it struct {
+		Edits []textEdit `json:"additionalTextEdits"`
+	}
+	if s == nil || json.Unmarshal(m.raws[m.sel], &it) != nil || len(it.Edits) == 0 {
+		return false
+	}
+	if e.win.buf != m.on {
+		return true
+	}
+	var edits []vim.Edit
+	for _, ed := range kernelEdits(m.t, it.Edits, s.client.Encoding()) {
+		start, ok := m.on.text.Map(ed.Start, m.t.Version(), kernel.Left)
+		end := start
+		if ok && ed.End > ed.Start {
+			end, ok = m.on.text.Map(ed.End, m.t.Version(), kernel.Left)
+		}
+		if !ok {
+			e.message = "the text changed where " + m.labels[m.sel] + " makes an edit, so it made none there"
+			return true
+		}
+		edits = append(edits, vim.Edit{Start: start, End: end, Text: ed.Text})
+	}
+	if err := (host{e}).Apply(edits, "completion"); err != nil {
+		e.message = err.Error()
+	}
+	return true
 }
 
 // autocomplete asks for completions after k typed a word character, a
@@ -475,6 +517,11 @@ func completionOptions(s *server) (completionOpts, bool) {
 // kept starts, and closeMenu reports that it did (B207).
 func (e *Session) closeMenu() bool {
 	m := e.completion.menu
+	if m.sel < len(m.items) && !e.editElsewhere(m) {
+		// The server may give them only once the item is resolved.
+		m.kept = true
+		e.resolve(m, m.sel)
+	}
 	start := e.win.buf.text.Mark(m.start)
 	e.win.buf.text.DeleteMark(m.start)
 	e.completion.menu, e.menu.text, e.menu.spans, e.menu.doc, e.menu.docSpans, e.menu.items = nil, "", nil, "", nil, nil
