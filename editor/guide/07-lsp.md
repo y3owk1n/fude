@@ -109,6 +109,7 @@ workspaceFolder = { uri = "{root_uri}", name = "{root_name}" }
 - `]d` and `[d` go to the next and previous diagnostic, and `<C-w>d` shows
   the line's in full, with the places each one names.
 - Unused code shows dim, and a deprecated name shows struck out.
+- `gx` opens what the server links, such as an import's documentation.
 - Resting the cursor on a name lights up its other places in the file.
 - A server's code lenses, such as "run test", show above their lines, and
   `grx` runs the one on the cursor's line.

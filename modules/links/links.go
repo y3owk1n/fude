@@ -6,6 +6,7 @@ package links
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -18,6 +19,7 @@ import (
 	"github.com/y3owk1n/fude/internal/home"
 	"github.com/y3owk1n/fude/internal/shell"
 	splits "github.com/y3owk1n/fude/internal/split"
+	"github.com/y3owk1n/fude/protocol/lsp"
 )
 
 // What links registers, by the ids its calls run them by.
@@ -26,6 +28,9 @@ const (
 	edit
 	editSplit
 )
+
+// askLinks is the request for the file's links. Jobs have the ids below it.
+const askLinks uint32 = 1 << 31
 
 // linkQuery finds a markdown link and its destination, in the inline text.
 var linkQuery = map[string]string{"markdown_inline": `
@@ -38,6 +43,7 @@ type Module struct {
 	mu     sync.Mutex
 	jobs   uint32
 	opened map[uint32]string // by job, what it opens
+	cursor int               // where gx asked the language server for links
 }
 
 // New returns links.
@@ -61,22 +67,16 @@ func (m *Module) Init(context.Context, api.Scope) (api.Result, error) { return a
 func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (api.Result, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if id == open && s.About["servers"] != "" {
+		m.cursor = args[0]
+		return api.Result{Requests: []api.Request{{ID: askLinks, Method: "textDocument/documentLink", Pos: -1, End: -1}}}, nil
+	}
 	target := under(s, args[0])
+	if id == open {
+		return m.launch(s, target), nil
+	}
 	if target == "" {
 		return api.Result{Error: "no link or file under the cursor"}, nil
-	}
-	if id == open {
-		if !strings.Contains(target, "://") && !strings.HasPrefix(target, "mailto:") {
-			path, _ := split(target)
-			found, ok := find(s, path)
-			if !ok {
-				return api.Result{Error: "no file named " + path}, nil
-			}
-			target = found
-		}
-		m.jobs++
-		m.opened[m.jobs] = target
-		return api.Result{Jobs: []api.Job{{ID: m.jobs, Argv: shell.Opener(target)}}}, nil
 	}
 	path, line := split(target)
 	found, ok := find(s, path)
@@ -93,14 +93,56 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 	return api.Result{Jump: j}, nil
 }
 
+// launch opens target with the system's opener.
+func (m *Module) launch(s api.Scope, target string) api.Result {
+	if target == "" {
+		return api.Result{Error: "no link or file under the cursor"}
+	}
+	if !strings.Contains(target, "://") && !strings.HasPrefix(target, "mailto:") {
+		path, _ := split(target)
+		found, ok := find(s, path)
+		if !ok {
+			return api.Result{Error: "no file named " + path}
+		}
+		target = found
+	}
+	m.jobs++
+	m.opened[m.jobs] = target
+	return api.Result{Jobs: []api.Job{{ID: m.jobs, Argv: shell.Opener(target)}}}
+}
+
+// linked returns what the language server links the text at pos to, such as
+// an import to its documentation, or else what is under it (B618).
+func linked(s api.Scope, pos int) string {
+	var links []struct {
+		Range  lsp.Range `json:"range"`
+		Target string    `json:"target"`
+	}
+	json.Unmarshal([]byte(s.About["output"]), &links)
+	for _, l := range links {
+		start, end := lsp.Offset(s.Text, l.Range.Start, s.About["encoding"]), lsp.Offset(s.Text, l.Range.End, s.About["encoding"])
+		if start <= pos && pos < end && l.Target != "" {
+			if path, ok := lsp.Path(l.Target); ok {
+				return path
+			}
+			return l.Target
+		}
+	}
+	return under(s, pos)
+}
+
 func (m *Module) Event(context.Context, string, api.Scope) (api.Result, error) {
 	return api.Result{}, nil
 }
 
-// Callback says what the opener did.
+// Callback opens the link the language server answered, or says what the
+// opener did.
 func (m *Module) Callback(_ context.Context, id uint32, s api.Scope) (api.Result, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if id == askLinks {
+		return m.launch(s, linked(s, min(m.cursor, s.Text.Len()))), nil
+	}
 	target, ok := m.opened[id]
 	delete(m.opened, id)
 	switch {

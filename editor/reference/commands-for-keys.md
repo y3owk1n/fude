@@ -641,6 +641,8 @@ or showing a function's references.
 `gx` by default. It opens what is under the cursor with the system's
 opener, `open` on macOS and `xdg-open` elsewhere.
 
+- Where a language server links the text, such as an import to its
+  documentation, it takes the server's link.
 - On a markdown link it takes the link's destination from anywhere on the
   link.
 - Elsewhere it takes the text up to a blank on either side, without the
