@@ -281,6 +281,10 @@ func TestFakeServer(t *testing.T) {
 			fmt.Fprintf(os.Stdout, "Content-Length: %d\r\n\r\n%s", len(apply), apply)
 			reply(m.ID, nil)
 		case "textDocument/signatureHelp":
+			if slices.Contains(offers, "overloads") {
+				reply(m.ID, map[string]any{"activeSignature": 0, "signatures": []any{map[string]any{"label": "f()"}, map[string]any{"label": "f(a int)"}}})
+				break
+			}
 			reply(m.ID, map[string]any{"activeSignature": 0, "activeParameter": 1, "signatures": []any{
 				map[string]any{"label": "f(a int, b string)", "documentation": "adds **things**", "parameters": []any{
 					map[string]any{"label": "a int"}, map[string]any{"label": []int{9, 17}, "documentation": map[string]any{"kind": "markdown", "value": "the name"}},
@@ -1801,6 +1805,26 @@ func TestB227ActionMenu(t *testing.T) {
 	}
 	if _, ok := e.Menu(); ok {
 		t.Error("the menu still shows after <Esc>")
+	}
+}
+
+// B625
+func TestB625Overloads(t *testing.T) {
+	t.Setenv("FUDE_FAKE_OFFER", "overloads")
+	e, log := withServer(t, "x\n", "utf-8")
+	heard(t, log, `"method":"textDocument/didOpen"`, 1)
+	shows := func(want string) func() bool {
+		return func() bool { _, text := floatAt(e, "above"); return text == want }
+	}
+	feed(e, "Af(")
+	settle(t, e, shows("f()  1/2"))
+	// The one picked stays as the call is typed.
+	feed(e, "<C-s>1,")
+	heard(t, log, `"method":"textDocument/signatureHelp"`, 3)
+	editortest.Quiet(t, e)
+	settle(t, e, shows("f(a int)  2/2"))
+	if feed(e, "<C-s>"); !shows("")() {
+		t.Error("<C-s> on the last signature left it showing")
 	}
 }
 

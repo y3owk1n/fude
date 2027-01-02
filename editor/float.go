@@ -156,6 +156,7 @@ func (e *Session) showSignature(text string, spans []wire.Span) {
 	f := e.floatAt(aboveCursor)
 	switch {
 	case text == "" && f != nil:
+		e.signatures = signatures{}
 		e.closeFloat(f)
 	case text == "":
 	case f != nil:

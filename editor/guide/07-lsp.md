@@ -138,7 +138,9 @@ In insert mode:
 - A completion that needs an import adds it, in the insert's undo step.
 - The menu lists the items that match the word typed. A dim note after an
   item says where it comes from, such as its package.
-- `<C-s>` shows the signature of the call being typed.
+- `<C-s>` shows the signature of the call being typed. When the function
+  has several, `<C-s>` again shows the next one. After the last it hides
+  them.
 - A server that formats as you type, such as after `}`, does so as part
   of the insert's undo step.
 

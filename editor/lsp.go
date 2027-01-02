@@ -768,19 +768,7 @@ func (e *Session) signature(typed bool) {
 		if e.vim.Mode() != vim.Insert {
 			return
 		}
-		var help struct {
-			Signatures []struct {
-				Label         string          `json:"label"`
-				Documentation json.RawMessage `json:"documentation"`
-				Parameters    []struct {
-					Label         json.RawMessage `json:"label"`
-					Documentation json.RawMessage `json:"documentation"`
-				} `json:"parameters"`
-				ActiveParameter *int `json:"activeParameter"`
-			} `json:"signatures"`
-			ActiveSignature int `json:"activeSignature"`
-			ActiveParameter int `json:"activeParameter"`
-		}
+		var help signatures
 		json.Unmarshal(res, &help)
 		if len(help.Signatures) == 0 {
 			e.showSignature("", nil)
@@ -789,45 +777,91 @@ func (e *Session) signature(typed bool) {
 			}
 			return
 		}
-		sig := help.Signatures[min(help.ActiveSignature, len(help.Signatures)-1)]
-		active := help.ActiveParameter
-		if sig.ActiveParameter != nil {
-			active = *sig.ActiveParameter
+		help.Active = max(min(help.Active, len(help.Signatures)-1), 0)
+		// The one picked stays while the call is the same.
+		if old := e.signatures; old.picked && slices.EqualFunc(old.Signatures, help.Signatures, func(a, b signature) bool { return a.Label == b.Label }) {
+			help.Active, help.picked = old.Active, true
 		}
-		var spans []wire.Span
-		var docs []string
-		if active >= 0 && active < len(sig.Parameters) {
-			if d := markupText(sig.Parameters[active].Documentation); d != "" {
-				docs = append(docs, d)
-			}
-			// A parameter's label is its text in the signature, or where it is.
-			var name string
-			var at [2]int
-			if json.Unmarshal(sig.Parameters[active].Label, &name) == nil {
-				if i := strings.Index(sig.Label, name); i >= 0 {
-					at = [2]int{i, i + len(name)}
-				}
-			} else {
-				json.Unmarshal(sig.Parameters[active].Label, &at)
-			}
-			if at[0] < at[1] && at[1] <= len(sig.Label) {
-				spans = []wire.Span{{Start: at[0], End: at[1], Name: "markup.strong"}}
-			}
-		}
-		if d := markupText(sig.Documentation); d != "" {
+		e.signatures = help
+		e.drawSignature()
+	})
+}
+
+// signatures are what a server says of a call, one for each overload.
+type signatures struct {
+	Signatures []signature `json:"signatures"`
+	Active     int         `json:"activeSignature"`
+	Parameter  int         `json:"activeParameter"`
+	picked     bool        // <C-s> went to the active one
+}
+
+type signature struct {
+	Label         string          `json:"label"`
+	Documentation json.RawMessage `json:"documentation"`
+	Parameters    []struct {
+		Label         json.RawMessage `json:"label"`
+		Documentation json.RawMessage `json:"documentation"`
+	} `json:"parameters"`
+	Parameter *int `json:"activeParameter"`
+}
+
+// nextSignature shows the call's next overload, or closes the signature
+// after the last (B625).
+func (e *Session) nextSignature() {
+	h := &e.signatures
+	if h.Active++; h.Active >= len(h.Signatures) {
+		e.showSignature("", nil)
+		return
+	}
+	h.picked = true
+	e.drawSignature()
+}
+
+// drawSignature shows the active signature, with its place among the
+// overloads when there are more.
+func (e *Session) drawSignature() {
+	help := e.signatures
+	sig := help.Signatures[help.Active]
+	active := help.Parameter
+	if sig.Parameter != nil {
+		active = *sig.Parameter
+	}
+	var spans []wire.Span
+	var docs []string
+	if active >= 0 && active < len(sig.Parameters) {
+		if d := markupText(sig.Parameters[active].Documentation); d != "" {
 			docs = append(docs, d)
 		}
-		text := sig.Label
-		if len(docs) > 0 {
-			md, mdSpans := e.markdown("---\n" + strings.Join(docs, "\n\n"))
-			for _, sp := range mdSpans {
-				sp.Start, sp.End = sp.Start+len(text)+1, sp.End+len(text)+1
-				spans = append(spans, sp)
+		// A parameter's label is its text in the signature, or where it is.
+		var name string
+		var at [2]int
+		if json.Unmarshal(sig.Parameters[active].Label, &name) == nil {
+			if i := strings.Index(sig.Label, name); i >= 0 {
+				at = [2]int{i, i + len(name)}
 			}
-			text += "\n" + md
+		} else {
+			json.Unmarshal(sig.Parameters[active].Label, &at)
 		}
-		e.showSignature(text, spans)
-	})
+		if at[0] < at[1] && at[1] <= len(sig.Label) {
+			spans = []wire.Span{{Start: at[0], End: at[1], Name: "markup.strong"}}
+		}
+	}
+	if d := markupText(sig.Documentation); d != "" {
+		docs = append(docs, d)
+	}
+	text := sig.Label
+	if n := len(help.Signatures); n > 1 {
+		text += fmt.Sprintf("  %d/%d", help.Active+1, n)
+	}
+	if len(docs) > 0 {
+		md, mdSpans := e.markdown("---\n" + strings.Join(docs, "\n\n"))
+		for _, sp := range mdSpans {
+			sp.Start, sp.End = sp.Start+len(text)+1, sp.End+len(text)+1
+			spans = append(spans, sp)
+		}
+		text += "\n" + md
+	}
+	e.showSignature(text, spans)
 }
 
 // markupText is the text of markup with a value or of a plain string, as

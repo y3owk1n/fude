@@ -2646,7 +2646,12 @@ Where fude departs, the line says so and cites the departure in
   above the cursor's line, with the parameter being typed in bold, and
   under a rule that parameter's documentation and the function's. It asks
   again after each key while it shows, and goes when the server has none
-  for the cursor or insert mode ends. `<C-s>` shows it or hides it.
+  for the cursor or insert mode ends. `<C-s>` shows it or hides it
+  (B625).
+- B625 [5] A call with several signatures shows the one the server names.
+  After it comes its place among them, such as `2/3`. `<C-s>` shows the
+  next one, and after the last hides them (B203). The one chosen stays
+  while the call is typed.
 - B624 [5] As a word is typed, the menu keeps the items whose
   `filterText`, or label, has the word's characters in order. Items that
   start with the word come first, then the order is the server's
