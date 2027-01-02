@@ -2015,8 +2015,8 @@ applies as rename's does, and its command goes to the server with
 first when the server can. A server request such as `workspace/applyEdit`,
 which gopls sends to finish a command, reaches the editor loop, which
 answers it. While a server is attached, insert `<C-s>` shows the signature
-being typed in a float, with its active parameter bold. The next key closes
-it (B66).
+being typed in a float, with its active parameter bold, and then each of
+its other signatures (B66, B625).
 
 ## Terminal
 

@@ -135,6 +135,7 @@ type Session struct {
 	completion  completion              // the completions shown while typing
 	counted     counted                 // the search matches counts
 	matches     [][2]int                // its matches
+	signatures  signatures              // the call's, as the signature float shows them (B625)
 	lspKeys     bool                    // the attached keys are mapped
 	boundKeys   bool                    // the bound keys are mapped
 	keyFiletype string                  // the filetype whose keys are mapped (B588)

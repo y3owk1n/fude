@@ -112,8 +112,8 @@ func (c *completion) key(e *Session, k vim.Key) bool {
 		return false
 	}
 	if k == "<C-s>" && len(e.win.buf.servers) > 0 {
-		if f := e.floatAt(aboveCursor); f != nil {
-			e.closeFloat(f)
+		if e.floatAt(aboveCursor) != nil {
+			e.nextSignature()
 		} else {
 			e.signature(false)
 		}
