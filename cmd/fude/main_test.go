@@ -91,6 +91,27 @@ func stateOf(t *testing.T, socket string) state {
 	return st
 }
 
+// B628
+func TestB628StandardInput(t *testing.T) {
+	in := filepath.Join(t.TempDir(), "in")
+	editortest.Change(t, in, "a\nb\n")
+	f, err := os.Open(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	old := os.Stdin
+	os.Stdin = f
+	defer func() { os.Stdin = old }()
+	e := editortest.Start(t, "-")
+	if got := editortest.Text(e); got != "a\nb" || e.Cursor() != 0 {
+		t.Errorf("the buffer has %q with the cursor at %d", got, e.Cursor())
+	}
+	if editortest.Feed(e, ":q<CR>"); e.Done() {
+		t.Error(":q dropped what was piped in")
+	}
+}
+
 // B162: with the modules fude adds, every entry of help has a longer
 // explanation, and every explanation names an entry.
 func TestB162HelpComplete(t *testing.T) {

@@ -12,6 +12,8 @@ together. This page covers enough to open, edit and save files.
   byte, the form compilers and `grep -n` print.
 - `fude +cmd a.go` runs `:cmd` once the file is open, so `+42` also goes
   to line 42 and `+` to the last.
+- `git diff | fude` opens what a command prints, in a buffer with no file.
+  Among other files, `-` stands for it, as in `git diff | fude a.go -`.
 - `fude src/` lists a folder. In an explorer, `<CR>` opens the entry
   under the cursor and `-` goes up a folder.
 
