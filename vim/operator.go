@@ -67,14 +67,26 @@ func (m *Machine) Operator(name string, chars int, apply func(t Text, start, end
 	if m.ops == nil {
 		m.ops = map[string]hostOperator{}
 	}
-	m.ops[name] = hostOperator{chars, apply}
+	m.ops[name] = hostOperator{chars: chars, apply: apply}
 }
 
+// Counts makes the operator called name keep the count typed before it,
+// which its apply reads from Times, where others multiply their motion's.
+func (m *Machine) Counts(name string) {
+	o := m.ops[name]
+	o.counts = true
+	m.ops[name] = o
+}
+
+// Times is the count typed before an operator that keeps it, or 1.
+func (m *Machine) Times() int { return max(m.times, 1) }
+
 // hostOperator is an operator the host added: how many characters it waits
-// for after its motion, and what it does.
+// for after its motion, whether it keeps its count, and what it does.
 type hostOperator struct {
-	chars int
-	apply func(Text, int, int, bool, []string) []Edit
+	chars  int
+	counts bool
+	apply  func(Text, int, int, bool, []string) []Edit
 }
 
 // Keyed adds a command the machine reads as it reads its own, by its keys

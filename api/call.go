@@ -569,6 +569,13 @@ type State struct {
 	Unsaved bool // the newest change from a session that did not close, which :recover brings back (B34)
 }
 
+// Part is what a range of a buffer's text held at a state, by its place in
+// States, and where the range was then (B636).
+type Part struct {
+	State, Start, End int
+	Text              string
+}
+
 // Travel moves the text of the buffer by its id, or of the one the call is
 // about for 0, to the state To, by its place in States. Each window on the
 // buffer moves its cursor to where the state's last change starts. New
@@ -690,6 +697,13 @@ type Scope struct {
 	// Only a call has them (B328).
 	States    func(buffer int) []State
 	StateText func(buffer, state int) (string, bool)
+	// Trace follows the text in [start, end) of a buffer back through the
+	// states it came from. It returns what the range held at each state that
+	// changed it, newest first, then what it held before them all. whole is
+	// false when it stopped at a change that reaches past the range. lines
+	// says the range is whole lines, without the last line break. Only a
+	// call has it (B636).
+	Trace func(buffer, start, end int, lines bool) (parts []Part, whole bool)
 	// Marks returns the current buffer's marks, Jumps the current window's
 	// jumps, oldest first, and Changes where the current buffer changed,
 	// oldest first. Messages returns the messages shown, oldest first, and

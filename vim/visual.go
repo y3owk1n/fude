@@ -469,6 +469,7 @@ func (m *Machine) visualKey(cmd string, count int, reg rune) error {
 		return m.plug(strings.TrimSuffix(name, ")"), count, false)
 	}
 	if _, ok := m.ops[cmd]; ok {
+		m.times = count
 		r := m.selection()
 		m.leaveVisual()
 		return m.act(cmd, reg, string(m.visual)+cmd, r)

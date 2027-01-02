@@ -1,6 +1,7 @@
 // Package timeline is what lists, moves through and restores the states of
 // a buffer's text: :timeline and its window's keys, :earlier, :later,
-// :restore, :diff and :recover (B31, B32, B34, B35).
+// :restore, :diff and :recover (B31, B32, B34, B35). gz puts part of the
+// text back to what it held before (B637).
 package timeline
 
 import (
@@ -30,6 +31,7 @@ const (
 	diffKey
 	restoreKey
 	relist
+	undoPart
 )
 
 // title is the timeline window's.
@@ -67,6 +69,7 @@ func (m *Module) Registered() []api.Registration {
 		{Kind: api.Plug, Name: "later", Help: "moves the text a state forward", ID: laterKey},
 		{Kind: api.Plug, Name: "diff", Help: "shows how the state under the cursor differs from now", ID: diffKey},
 		{Kind: api.Plug, Name: "restore", Help: "makes the state under the cursor the newest", ID: restoreKey},
+		{Kind: api.Operator, Name: "gz", Counts: true, Help: "puts the text a motion or object covers back to what it was before it last changed", ID: undoPart},
 		{Kind: api.Plug, Name: "list", Help: "lists the timeline again, with the cursor on the state the text is at", ID: relist},
 	}
 }
@@ -80,6 +83,9 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 	arg := strings.TrimSpace(s.About["args"])
 	b := m.source(s)
 	switch id {
+	case undoPart:
+		n, _ := strconv.Atoi(s.About["count"])
+		return back(s, b, args[0], args[1], args[2] == 1, n), nil
 	case list:
 		m.src = b
 		return api.Result{Show: m.panel(s.States(b))}, nil
@@ -129,6 +135,59 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, args ...int) (a
 	y, _ := s.StateText(b, j)
 	text := diff.Unified(diff.Lines(strings.Split(x, "\n"), strings.Split(y, "\n")), 3)
 	return api.Result{Show: &api.Panel{Unnumbered: true, Title: fmt.Sprintf("[diff %d %d]", i, j), Text: text, Spans: colours(text)}}, nil
+}
+
+// back puts [start, end) of buffer b back to what it held n versions before.
+func back(s api.Scope, b, start, end int, lines bool, n int) api.Result {
+	states := s.States(b)
+	parts, whole := s.Trace(b, start, end, lines)
+	now := s.Text.Slice(start, end)
+	// A version gz put back counts as the one it put back, so gz again goes
+	// further. was holds which, oldest first as the parts are newest first.
+	was := make([]int, len(parts))
+	for i := len(parts) - 1; i >= 0; i-- {
+		was[i] = i
+		if st := parts[i].State; i+1 == len(parts) || st >= len(states) || !undid(states[st].Label) {
+			continue
+		}
+		for j := was[i+1] + 1; j < len(parts); j++ {
+			if parts[j].Text == parts[i].Text {
+				was[i] = was[j]
+				break
+			}
+		}
+	}
+	to, text := 0, now
+	for range n {
+		next := was[to] + 1
+		for next < len(parts) && parts[next].Text == text {
+			next = was[next] + 1
+		}
+		if next >= len(parts) {
+			break
+		}
+		to, text = next, parts[next].Text
+	}
+	switch {
+	case to > 0:
+	case whole:
+		return api.Result{Error: "no older version of this text"}
+	default:
+		return api.Result{Error: "its last change reaches past this text, cover more"}
+	}
+	edits := diff.Edits(now, text)
+	for i := range edits {
+		edits[i].Start, edits[i].End = edits[i].Start+start, edits[i].End+start
+	}
+	return api.Result{Edits: edits}
+}
+
+// undid reports whether gz made the state label names.
+func undid(label string) bool {
+	for _, mode := range []string{"V", "v", "<C-v>"} {
+		label = strings.TrimPrefix(label, mode)
+	}
+	return strings.HasPrefix(label, "gz")
 }
 
 // source is the buffer a call is about, or the one the timeline lists for

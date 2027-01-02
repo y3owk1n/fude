@@ -1809,6 +1809,13 @@ Where fude departs, the line says so and cites the departure in
 
 ## Timeline
 
+- B637 [2] `gz` with a motion, a text object or a selection puts that text
+  back to what it was before it last changed, and keeps every later edit
+  elsewhere. `gz` again and `.` go further back, and a count before it goes
+  back that many versions. It is a change `u` undoes. It changes nothing and
+  says why when the text has no older version, or when its last change also
+  reaches past it. A module may register an operator that keeps its count
+  this way.
 - B30 [2] `u` and `<C-r>` move along the current branch, as `:undo` and
   `:redo` do. An edit after an undo starts a new branch and keeps the old
   one.
@@ -3129,6 +3136,11 @@ Tested through `core/`'s exported API, with no editor around it.
 - B108 [6] A position in an older version maps to where it is now, or to
   nothing when an edit since replaced it. Text inserted at it goes after
   it or before it, as a mark's gravity says.
+- B636 [2] A range of the text is followed back along the timeline to what
+  it held at each state that changed it and where it was then. It stops at
+  the change that wrote the whole range, and at one that reaches past it,
+  and says which. A whole line deleted at the range's edge was not part of
+  it.
 - B109 [6] Undoing one origin reverts only its newest change, moved through
   the changes others made after it, as a new node. It refuses when one of
   those overlaps it, and when the change is the newest node it is a plain

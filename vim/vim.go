@@ -209,6 +209,7 @@ type Machine struct {
 	count   int
 	op      string // d, c or y waiting for a motion
 	opCount int
+	times   int  // the count of the last operator that keeps its own
 	reg     rune // the register named with ", or 0
 	before  int  // the count typed before ", which the one after multiplies
 	regs    map[rune]register
@@ -852,7 +853,8 @@ func (m *Machine) normal(k Key) error {
 	m.pending = ""
 	if len(cmd) == 1 && cmd >= "0" && cmd <= "9" && (cmd != "0" || m.count > 0) {
 		m.count = m.count*10 + int(cmd[0]-'0')
-		m.counted = true
+		// Dot repeats the motion's count of an operator that keeps its own.
+		m.counted = !m.ops[m.op].counts
 		return nil
 	}
 	if m.op != "" {
@@ -971,13 +973,18 @@ func (m *Machine) command(cmd string) error {
 		m.op, m.opCount, m.count = cmd, m.count, 0
 		return nil
 	}
-	count := m.count
-	if m.opCount > 0 {
-		count = m.opCount * max(count, 1)
+	count, dot := m.count, 0
+	if m.ops[m.op].counts {
+		m.times, dot = m.opCount, m.opCount
+	} else {
+		if m.opCount > 0 {
+			count = m.opCount * max(count, 1)
+		}
+		dot = count
 	}
 	op, reg := m.op, m.reg
 	m.count, m.op, m.opCount, m.reg = 0, "", 0, 0
-	m.dotCount, m.dotReg = count, reg
+	m.dotCount, m.dotReg = dot, reg
 	if op != "" {
 		return m.operate(op, reg, cmd, count, op+cmd)
 	}

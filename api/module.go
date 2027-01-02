@@ -133,6 +133,10 @@ type Registration struct {
 	// for a mapping. With Visual it is a key of visual mode alone, as S is,
 	// and its call gets the selection (B322).
 	Chars int
+	// Counts makes an Operator keep the count typed before it, which its
+	// call gets as count in About, where others multiply their motion's
+	// (B637).
+	Counts bool
 	// Keys are the keys a Plug is mapped to, in normal mode, or with In
 	// among the own keys of that kind of buffer, such as explorer. A
 	// config.toml mapping of them in that table wins (B327, D53).

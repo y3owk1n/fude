@@ -108,3 +108,36 @@ func TestB35EarlierLater(t *testing.T) {
 		}
 	}
 }
+
+// B637
+func TestB637UndoPart(t *testing.T) {
+	const text = "a1\na2\n\nb1\nb2"
+	for _, c := range [][2]string{
+		// Edits elsewhere stay, and gz again goes further back.
+		{"AX<Esc>AY<Esc>GAZ<Esc>gggzz", "a1X\na2\n\nb1\nb2Z"},
+		{"AX<Esc>AY<Esc>GAZ<Esc>gggzzgzz", "a1\na2\n\nb1\nb2Z"},
+		{"AX<Esc>AY<Esc>GAZ<Esc>gggzz.", "a1\na2\n\nb1\nb2Z"},
+		{"AX<Esc>AY<Esc>AW<Esc>GAZ<Esc>gg2gzz", "a1X\na2\n\nb1\nb2Z"},
+		{"AX<Esc>jAY<Esc>GAZ<Esc>gggzipgzip", text + "Z"},
+		{"AX<Esc>jAY<Esc>GAZ<Esc>gggzj", "a1X\na2\n\nb1\nb2Z"},
+		{"AX<Esc>jAY<Esc>GAZ<Esc>ggVjgz", "a1X\na2\n\nb1\nb2Z"},
+		// u takes gz back, and a later edit is what gz undoes next.
+		{"AX<Esc>AY<Esc>gzzu", "a1XY\na2\n\nb1\nb2"},
+		{"AX<Esc>AY<Esc>gzzAW<Esc>gzz", "a1X\na2\n\nb1\nb2"},
+		{"AX<Esc>AY<Esc>gzzAW<Esc>gzzgzz", text},
+		// A version typed twice does not turn gz around.
+		{"AX<Esc>xAX<Esc>AY<Esc>gzzgzzgzzgzz", text},
+		// Text put back after a delete has no older version, so it stays.
+		{"ddp", "a2\na1\n\nb1\nb2"},
+		{"ddpgzz", "a2\na1\n\nb1\nb2"},
+	} {
+		path := filepath.Join(t.TempDir(), "f")
+		editortest.Change(t, path, text+"\n")
+		e := editortest.Open(t, path)
+		e.Use(timeline.New())
+		editortest.Feed(e, c[0])
+		if got := editortest.Text(e); got != c[1] {
+			t.Errorf("%q made %q, want %q, and said %q", c[0], got, c[1], e.Message())
+		}
+	}
+}
