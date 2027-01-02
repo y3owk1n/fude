@@ -532,6 +532,14 @@ func keywordAt(t Text, c int) (string, bool) {
 	return t.Slice(p, e), true
 }
 
+// Searched returns the last search's pattern until <C-l> or :noh, or "".
+func (m *Machine) Searched() string {
+	if !m.hl {
+		return ""
+	}
+	return m.search.pattern
+}
+
 // Matches returns the search matches in t between from and to for a client
 // to highlight: those of the pattern being typed after / or ?, or else of
 // the last search until <C-l> or :noh. t may be any window's text.
