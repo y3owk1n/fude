@@ -61,6 +61,7 @@ import (
 // line up to the cursor, with a command. With files, it watches the Go
 // files under its root, hears of the Go files fude renames, creates and
 // deletes, and puts a line at the top of a Go file before it is renamed.
+// With refresh it asks for three things to be asked again at once.
 // With ask, it asks fude fake/ask when a document opens, and with note it
 // sends fude fake/note.
 // A whole text a change sends becomes the document's.
@@ -339,6 +340,11 @@ func TestFakeServer(t *testing.T) {
 			opened[m.Params.TextDocument.URI] = m.Params.TextDocument.Text
 			if slices.Contains(offers, "ask") {
 				send(map[string]any{"id": "ask-1", "method": "fake/ask", "params": map[string]any{}})
+			}
+			if slices.Contains(offers, "refresh") {
+				for _, what := range []string{"inlayHint", "codeLens", "semanticTokens"} {
+					send(map[string]any{"id": "refresh-" + what, "method": "workspace/" + what + "/refresh"})
+				}
 			}
 			if slices.Contains(offers, "note") {
 				send(map[string]any{"method": "fake/note", "params": map[string]any{"n": 1}})
@@ -680,6 +686,28 @@ func TestB532ModuleHearsServers(t *testing.T) {
 	if b, _ := os.ReadFile(log); strings.Count(string(b), `"id":"ask-1"`) != 1 {
 		t.Errorf("the server got %d answers to fake/ask, want 1", strings.Count(string(b), `"id":"ask-1"`))
 	}
+}
+
+// refreshed is a module that sends the events it hears on a channel.
+type refreshed struct {
+	idle
+	heard chan string
+}
+
+func (refreshed) Subscribed() []string { return []string{"lsp.refresh"} }
+
+func (r refreshed) Event(_ context.Context, name string, _ api.Scope) (api.Result, error) {
+	r.heard <- name
+	return api.Result{}, nil
+}
+
+// B57, for events that each say which thing happened
+func TestB57EventsApart(t *testing.T) {
+	t.Setenv("FUDE_FAKE_OFFER", "refresh")
+	e, _ := withServer(t, "x\n", "utf-8")
+	heard := refreshed{heard: make(chan string, 8)}
+	e.Use(heard)
+	settle(t, e, func() bool { return len(heard.heard) == 3 })
 }
 
 // runner is a module that runs fake.run, a command a code action names,

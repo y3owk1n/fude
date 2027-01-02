@@ -158,11 +158,18 @@ func (ed *Editor) Idle() bool {
 // add puts ev, such as a callback, last in what l's plugin has yet to hear.
 func (l *listener) add(ev event) { l.put(ev, nil) }
 
+// detailed are the events whose detail says which thing happened, not the
+// newest state, so one never stands for another.
+var detailed = []string{"lsp.attached", "lsp.detached", "lsp.refresh", "option.set"}
+
 // put adds ev to what l's plugin has yet to hear, and queues a turn. With
 // merge, a waiting event of the same name about the same buffer is replaced
 // by what merge returns for ev and it.
 func (l *listener) put(ev event, merge func(ev, old event) event) {
-	if i := slices.IndexFunc(l.pending, func(o event) bool { return o.name == ev.name && o.buf == ev.buf }); merge != nil && i >= 0 {
+	same := func(o event) bool {
+		return o.name == ev.name && o.buf == ev.buf && (o.detail == ev.detail || !slices.Contains(detailed, ev.name))
+	}
+	if i := slices.IndexFunc(l.pending, same); merge != nil && i >= 0 {
 		l.pending[i] = merge(ev, l.pending[i])
 	} else {
 		l.pending = append(l.pending, ev)
