@@ -51,6 +51,22 @@ func TestB123GitSigns(t *testing.T) {
 	editortest.Feed(e, "jix<Esc>")
 	want = map[int]wire.Sign{1: {Text: "┃", Name: "git.change"}}
 	editortest.Settle(t, e, func() bool { return maps.Equal(e.Windows()[0].Signs, want) })
+	// So does one in Latin-1, and a hunk of it is staged in Latin-1 (B626).
+	latin := filepath.Join(dir, "latin")
+	editortest.Change(t, latin, "\xe9\nb\n")
+	if out, err := exec.Command("git", "-C", dir, "add", "latin").CombinedOutput(); err != nil {
+		t.Skipf("git add: %v: %s", err, out)
+	}
+	e = editortest.Open(t, latin)
+	e.Use(gitmod.New())
+	e.SetSize(40, 10)
+	editortest.Feed(e, "jix<Esc>")
+	editortest.Settle(t, e, func() bool { return maps.Equal(e.Windows()[0].Signs, want) })
+	editortest.Feed(e, "ghgh")
+	editortest.Settle(t, e, func() bool {
+		out, _ := exec.Command("git", "-C", dir, "show", ":latin").Output()
+		return string(out) == "\xe9\nxb\n"
+	})
 
 	// Without git installed, the file shows no git signs.
 	t.Setenv("PATH", "")

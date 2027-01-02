@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/y3owk1n/fude/api"
 	"github.com/y3owk1n/fude/api/diff"
+	"github.com/y3owk1n/fude/internal/encoding"
 )
 
 // What git registers, by the ids its calls run them by.
@@ -209,7 +209,8 @@ func (m *Module) Callback(_ context.Context, id uint32, s api.Scope) (api.Result
 	}
 	// A buffer holds no final line break, as it reads files (N5), and holds
 	// a file's \r\n line ends as \n.
-	base := strings.TrimSuffix(strings.ReplaceAll(s.About["output"], "\r\n", "\n"), "\n")
+	old, _, _ := encoding.Decode(s.About["output"])
+	base := strings.TrimSuffix(strings.ReplaceAll(old, "\r\n", "\n"), "\n")
 	m.base[j.buf] = &base
 	return m.sign(s), nil
 }
@@ -669,20 +670,15 @@ func (m *Module) stageHunks(s api.Scope, hs []hunk, start, end int) api.Result {
 }
 
 // stageText puts text in git's index as the file at path, keeping its
-// mode, with the line endings the file on disk has, which git cleans as it
-// cleans the file.
+// mode, as the file on disk holds its own, which git cleans as it cleans
+// the file.
 func stageText(ctx context.Context, path, text string) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return fmt.Errorf("stage %s: %w", path, err)
 	}
-	if disk, err := os.ReadFile(abs); err == nil {
-		if strings.HasSuffix(string(disk), "\n") {
-			text += "\n"
-		}
-		if strings.Contains(string(disk), "\r\n") {
-			text = strings.ReplaceAll(text, "\n", "\r\n")
-		}
+	if text, err = encoding.As(abs, text); err != nil {
+		return fmt.Errorf("stage %s: %w", path, err)
 	}
 	dir, name := filepath.Dir(abs), filepath.Base(abs)
 	mode := "100644"

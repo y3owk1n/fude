@@ -11,6 +11,7 @@ import (
 
 	"github.com/y3owk1n/fude/core/kernel"
 	"github.com/y3owk1n/fude/frontend/wire"
+	"github.com/y3owk1n/fude/internal/encoding"
 	"github.com/y3owk1n/fude/internal/keep"
 	"github.com/y3owk1n/fude/internal/paths"
 	"github.com/y3owk1n/fude/internal/timeline"
@@ -156,6 +157,8 @@ func openBuffer(id int, path string) (*buffer, string, error) {
 	case b.picture != "":
 	case f.readonly:
 		msg = fmt.Sprintf("\"%s\" is not valid UTF-8, opened read-only", path)
+	case f.encoding != encoding.UTF8:
+		msg = fmt.Sprintf("\"%s\" is in %s", path, f.encoding)
 	case f.isNew && path != "":
 		msg = fmt.Sprintf("\"%s\" [New]", path)
 	}

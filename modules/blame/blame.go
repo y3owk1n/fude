@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/y3owk1n/fude/api"
+	"github.com/y3owk1n/fude/internal/encoding"
 )
 
 // Module is :blame. It asks git about the cursor's line each time the
@@ -92,8 +93,13 @@ func (m *Module) Callback(_ context.Context, id uint32, s api.Scope) (api.Result
 
 // Work runs git with the buffer's text on its stdin.
 func (m *Module) Work(ctx context.Context, j api.Job) (string, error) {
+	// git's arguments are -C, the file's folder, and last its name.
+	text, err := encoding.As(filepath.Join(j.Argv[2], j.Argv[len(j.Argv)-1]), j.Input)
+	if err != nil {
+		return "", fmt.Errorf("blame: %w", err)
+	}
 	cmd := exec.CommandContext(ctx, j.Argv[0], j.Argv[1:]...)
-	cmd.Stdin = strings.NewReader(j.Input)
+	cmd.Stdin = strings.NewReader(text)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("blame: %w", err)
@@ -120,7 +126,7 @@ func (m *Module) ask(s api.Scope) api.Result {
 	n := strconv.Itoa(m.line + 1)
 	// git reads the text, so lines changed since the last write line up.
 	argv := []string{"git", "-C", filepath.Dir(abs), "blame", "--porcelain", "-L", n + "," + n, "--contents", "-", "--", filepath.Base(abs)}
-	res.Jobs = []api.Job{{ID: m.asked, Argv: argv, Input: s.Text.Slice(0, s.Text.Len()) + "\n"}}
+	res.Jobs = []api.Job{{ID: m.asked, Argv: argv, Input: s.Text.Slice(0, s.Text.Len())}}
 	return res
 }
 
