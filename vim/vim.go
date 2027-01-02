@@ -109,6 +109,15 @@ type Host interface {
 	// line, or line twice outside one. j and k pass over a closed fold as
 	// one line, and a linewise command takes all of it (B223).
 	Fold(line int) (first, last int)
+	// Match returns the start and end of the first word or tag at or after
+	// pos on its line, such as an if, and of the one % goes to from it, such
+	// as its end. It is false when a bracket comes first or nothing does
+	// (B611).
+	Match(pos int) (from, to [2]int, ok bool)
+	// Function returns where the next function after pos starts, or with end
+	// its last character, for ]m and ]M. With back it is the one before
+	// (B612).
+	Function(pos int, end, back bool) (int, bool)
 	// Shown returns the inlines the window shows on the text from start to
 	// end, which gj and gk count as the window draws them (B295).
 	Shown(start, end int) []Inline
@@ -149,31 +158,33 @@ const OwnMarks = 0xF0000
 // Viewport and SetTop.
 type Defaults struct{}
 
-func (Defaults) BeginGroup()                     {}
-func (Defaults) EndGroup()                       {}
-func (Defaults) Unhandled(string) error          { return nil }
-func (Defaults) Undo() (int, int, error)         { return 0, 0, ErrNoStep }
-func (Defaults) Redo() (int, int, error)         { return 0, 0, ErrNoStep }
-func (Defaults) Step(int) (int, bool)            { return 0, false }
-func (Defaults) PushJump(int)                    {}
-func (Defaults) Jump(int) bool                   { return false }
-func (Defaults) Change(int) bool                 { return false }
-func (Defaults) IndentWidth() int                { return Tabstop }
-func (Defaults) TabWidth() int                   { return Tabstop }
-func (Defaults) Fold(line int) (int, int)        { return line, line }
-func (Defaults) Sideways() (int, int)            { return 0, 0 }
-func (Defaults) FileName() string                { return "" }
-func (Defaults) SetLeft(int)                     {}
-func (Defaults) Shown(int, int) []Inline         { return nil }
-func (Defaults) WordWrap() bool                  { return false }
-func (Defaults) Hang(int) int                    { return 0 }
-func (Defaults) RowFrom(start, _ int) (int, int) { return start, 0 }
-func (Defaults) Goal(int) (int, bool)            { return 0, false }
-func (Defaults) AtGoal(start, _ int) int         { return start }
-func (Defaults) Editable() error                 { return nil }
-func (Defaults) ShowMark(rune) bool              { return false }
-func (Defaults) Clipboard() (string, error)      { return "", errNoClipboard }
-func (Defaults) SetClipboard(string) error       { return errNoClipboard }
+func (Defaults) BeginGroup()                          {}
+func (Defaults) EndGroup()                            {}
+func (Defaults) Unhandled(string) error               { return nil }
+func (Defaults) Undo() (int, int, error)              { return 0, 0, ErrNoStep }
+func (Defaults) Redo() (int, int, error)              { return 0, 0, ErrNoStep }
+func (Defaults) Step(int) (int, bool)                 { return 0, false }
+func (Defaults) PushJump(int)                         {}
+func (Defaults) Jump(int) bool                        { return false }
+func (Defaults) Change(int) bool                      { return false }
+func (Defaults) IndentWidth() int                     { return Tabstop }
+func (Defaults) TabWidth() int                        { return Tabstop }
+func (Defaults) Fold(line int) (int, int)             { return line, line }
+func (Defaults) Sideways() (int, int)                 { return 0, 0 }
+func (Defaults) FileName() string                     { return "" }
+func (Defaults) SetLeft(int)                          {}
+func (Defaults) Shown(int, int) []Inline              { return nil }
+func (Defaults) WordWrap() bool                       { return false }
+func (Defaults) Hang(int) int                         { return 0 }
+func (Defaults) RowFrom(start, _ int) (int, int)      { return start, 0 }
+func (Defaults) Goal(int) (int, bool)                 { return 0, false }
+func (Defaults) AtGoal(start, _ int) int              { return start }
+func (Defaults) Match(int) (from, to [2]int, ok bool) { return from, to, false }
+func (Defaults) Function(int, bool, bool) (int, bool) { return 0, false }
+func (Defaults) Editable() error                      { return nil }
+func (Defaults) ShowMark(rune) bool                   { return false }
+func (Defaults) Clipboard() (string, error)           { return "", errNoClipboard }
+func (Defaults) SetClipboard(string) error            { return errNoClipboard }
 
 var errNoClipboard = errors.New("there is no system clipboard")
 

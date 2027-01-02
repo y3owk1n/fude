@@ -75,6 +75,55 @@ func TestB40SyntaxObjects(t *testing.T) {
 	}
 }
 
+// B611
+func TestB611MatchWords(t *testing.T) {
+	sh := "if a; then\n  for x in b; do\n    c\n  done\nelif (d); then\n  e\nelse\n  f\nfi\n"
+	html := "<div>\n  <p>a</p>\n</div>\n"
+	for _, c := range []struct{ name, text, keys, want string }{
+		{"a.sh", sh, "%ix<Esc>", strings.Replace(sh, "elif", "xelif", 1)},
+		{"a.sh", sh, "%%ix<Esc>", strings.Replace(sh, "else", "xelse", 1)},
+		{"a.sh", sh, "%%%ix<Esc>", strings.Replace(sh, "fi", "xfi", 1)},
+		{"a.sh", sh, "%%%%ix<Esc>", "x" + sh},
+		{"a.sh", sh, "jd%", strings.Replace(sh, "  for x in b; do\n    c\n  done\n", "", 1)},
+		// A bracket that comes first is what % goes from.
+		{"a.sh", sh, "4jf(%ix<Esc>", strings.Replace(sh, "(d)", "(dx)", 1)},
+		{"a.html", html, "%ix<Esc>", strings.Replace(html, "</div>", "x</div>", 1)},
+		// An operator takes both tags whole, from either.
+		{"a.html", html, "jfpd%", strings.Replace(html, "<p>a</p>", "", 1)},
+		{"a.html", html, "jf/d%", strings.Replace(html, "<p>a</p>", "", 1)},
+		{"a.html", html, "jfp%ix<Esc>", strings.Replace(html, "</p>", "x</p>", 1)},
+	} {
+		path := filepath.Join(t.TempDir(), c.name)
+		change(t, path, c.text)
+		e := start(t, path)
+		e.SetSize(80, 20)
+		captures(t, e)
+		if feed(e, c.keys); text(e) != strings.TrimSuffix(c.want, "\n") {
+			t.Errorf("%s in %s left %q, want %q", c.keys, c.name, text(e), c.want)
+		}
+	}
+}
+
+// B612
+func TestB612FunctionMotions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.go")
+	change(t, path, "package p\n\nfunc A() {\n\ta()\n}\n\nfunc B() {\n\tb()\n}\n")
+	e := start(t, path)
+	e.SetSize(80, 20)
+	captures(t, e)
+	for _, c := range []struct {
+		keys string
+		line int
+	}{{"]m", 3}, {"]m", 7}, {"[m", 3}, {"]M", 5}, {"2]M", 9}, {"[M", 5}, {"gg2]m", 7}} {
+		if feed(e, c.keys); e.Text().LineOf(e.Cursor())+1 != c.line {
+			t.Errorf("%s went to line %d, want %d", c.keys, e.Text().LineOf(e.Cursor())+1, c.line)
+		}
+	}
+	if feed(e, "ggd]m"); !strings.HasPrefix(text(e), "func A()") {
+		t.Errorf("d]m left %q, want it to delete up to the function", text(e))
+	}
+}
+
 // B41
 func TestB41QueryOverrides(t *testing.T) {
 	config(t, "")

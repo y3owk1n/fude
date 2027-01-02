@@ -333,6 +333,12 @@ func (m *Machine) span(t Text, c int, op, cmd string, count int) (region, bool) 
 	if r, ok := m.object(t, c, count, cmd); ok {
 		return r, true
 	}
+	if cmd == "%" && count == 0 && force == "" {
+		// The whole of both words, whichever the cursor is on.
+		if from, to, ok := m.h.Match(c); ok {
+			return region{start: min(c, from[0], to[0]), end: max(from[1], to[1])}, true
+		}
+	}
 	var to int
 	var k kind
 	var ok bool

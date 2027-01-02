@@ -367,6 +367,26 @@ func markMotion(m *Machine, x motionCall) (int, kind) {
 	return p, exclusive
 }
 
+// functionMotion is ]m and ]M, and [m and [M going back. With fewer than n
+// left it goes to the last of them.
+func functionMotion(m *Machine, x motionCall) (int, kind) {
+	to, end := x.c, x.cmd[1] == 'M'
+	for range x.n {
+		p, ok := m.h.Function(to, end, x.cmd[0] == '[')
+		if !ok {
+			break
+		}
+		to = p
+	}
+	switch {
+	case to == x.c:
+		return x.c, failed
+	case end:
+		return m.moved(to, inclusive, false)
+	}
+	return m.moved(to, exclusive, false)
+}
+
 // searchForMotion is / and ? with a pattern. It starts where the search
 // typed started, which <C-g> and <C-t> move. The pattern is cut at the
 // first delim not after a backslash, and what follows is the offset, as
@@ -491,9 +511,12 @@ var motions = map[string]motionKey{
 	"H": {"goes to the top line of the window, or line n from it", windowMotion},
 	"M": {"goes to the middle line of the window", windowMotion},
 	"L": {"goes to the bottom line of the window, or line n from it", windowMotion},
-	"%": {"goes to the bracket matching the next one on the line, or n% down the file", func(m *Machine, x motionCall) (int, kind) {
+	"%": {"goes to the bracket, word or tag matching the next one on the line, or n% down the file", func(m *Machine, x motionCall) (int, kind) {
 		if x.count > 0 {
 			return m.moved(m.toLine(x.t, x.c, down(x.t, 0, (x.count*x.t.Lines()+99)/100-1)), linewise, true)
+		}
+		if _, to, ok := m.h.Match(x.c); ok {
+			return m.moved(to[0], inclusive, false)
 		}
 		p, ok := match(x.t, x.c)
 		if !ok {
@@ -501,6 +524,10 @@ var motions = map[string]motionKey{
 		}
 		return m.moved(p, inclusive, false)
 	}},
+	"]m": {"goes to the start of the next function", functionMotion},
+	"]M": {"goes to the end of the next function", functionMotion},
+	"[m": {"goes back to the start of a function", functionMotion},
+	"[M": {"goes back to the end of a function", functionMotion},
 	")": {"goes to the next sentence", func(m *Machine, x motionCall) (int, kind) {
 		return m.moved(sentenceForward(x.t, x.c, x.n), exclusive, false)
 	}},

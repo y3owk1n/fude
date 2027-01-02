@@ -167,6 +167,21 @@ func (h host) RowFrom(start, pos int) (int, int) {
 	return from, w.buf.column(t, start, from, tab)
 }
 
+// Match and Function read the buffer's syntax tree (B611, B612).
+func (h host) Match(pos int) (from, to [2]int, ok bool) {
+	if s := h.e.win.buf.syntax; s != nil {
+		return s.Match(h.e.Text(), pos)
+	}
+	return from, to, false
+}
+
+func (h host) Function(pos int, end, back bool) (int, bool) {
+	if s := h.e.win.buf.syntax; s != nil {
+		return s.Function(h.e.Text(), pos, end, back)
+	}
+	return 0, false
+}
+
 // Goal leaves j and k on display columns.
 func (h host) Goal(int) (int, bool)    { return 0, false }
 func (h host) AtGoal(start, _ int) int { return start }

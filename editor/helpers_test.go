@@ -17,7 +17,7 @@ import (
 	windowmod "github.com/y3owk1n/fude/modules/window"
 )
 
-func TestMain(m *testing.M) { os.Exit(editortest.Main(m)) }
+func TestMain(m *testing.M) { os.Exit(editortest.Main(m, "bash", "html")) }
 
 // The helpers of editortest, by the short names the tests use.
 var (
