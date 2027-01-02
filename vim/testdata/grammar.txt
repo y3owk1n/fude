@@ -647,6 +647,13 @@
 "|abc def\nxyz" "xddU" "|xyz"
 "|abc def\nxyz" "xyyjpU" "|abc def\nxyz\nbc def"
 
+# B621
+"a|b\ncd\nef" "ma2jmbgg]`" "ab\ncd\ne|f"
+"a|b\ncd\nef" "majmbj[`" "ab\nc|d\nef"
+"a|b\n  cd\nef" "majmbgg]'" "ab\n  |cd\nef"
+"a|b\n  cd\nef" "majmbGd['" "a|b"
+"|ab\ncd" "d]`" "|ab\ncd"
+
 # B622
 "|a a\nb b\nc" ":s/a/x/g 2<CR>" "|x x\nb b\nc"
 "|a a\na a\na a" ":s/a/x/g 2<CR>" "x x\n|x x\na a"

@@ -174,6 +174,7 @@ A substitute replaces matches with new text.
 
 - `ma` sets mark `a`, and `` `a `` goes to it, `'a` to its line.
 - Marks move with edits above them.
+- `` ]` `` and `` [` `` go to the next and previous mark.
 - `''` goes back to where the last jump left from.
 - `` `. `` goes to the last change.
 - `` `^ `` goes to where insert mode was left, and `gi` inserts there
