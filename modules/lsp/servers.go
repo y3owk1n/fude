@@ -15,8 +15,8 @@ import (
 // panelTitle is the title of the panel of language servers.
 const panelTitle = "[language servers]"
 
-// serverActions are what :lsp takes after it, and what the panel's keys do.
-var serverActions = []string{"disable", "enable", "restart", "stop"}
+// serverActions are what :lsp takes after it.
+var serverActions = []string{"answer", "disable", "enable", "restart", "stop"}
 
 // panelKeys are the keys of the panel of language servers, which
 // [keymap.lsp] changes. Each acts on the server under the cursor (B159).
@@ -34,6 +34,9 @@ func (m *Module) serverCall(res *api.Result, s api.Scope, id uint32, cursor int)
 			res.Complete = serverActions
 			if do, _, ok := strings.Cut(arg, " "); ok {
 				res.Complete = nil
+				if do == "answer" {
+					return
+				}
 				for _, sv := range s.Servers() {
 					res.Complete = append(res.Complete, do+" "+sv.Name)
 				}
@@ -49,6 +52,10 @@ func (m *Module) serverCall(res *api.Result, s api.Scope, id uint32, cursor int)
 				return
 			}
 			res.Show = p
+			return
+		}
+		if do == "answer" {
+			m.ask(res)
 			return
 		}
 		for _, sv := range s.Servers() {

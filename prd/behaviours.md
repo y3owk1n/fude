@@ -2660,6 +2660,12 @@ Where fude departs, the line says so and cites the departure in
 - B615 [5] A diagnostic in full shows the places its server names with it,
   and `<C-w>d` again moves into the float. Text a server tags as unused is
   dim, and text it tags as deprecated is struck out.
+- B616 [5] A server's message shows with the server's name, unless it is for
+  the log. A question it asks waits for `:lsp answer`, which lists its
+  answers, so no key typed meanwhile answers it. Modules hear both as
+  `lsp.message`.
+- B623 [5] A server that asks to show a web page opens it in the browser, and
+  a file in fude at the place it names. fude opens nothing else for a server.
 - B475 [5] fude watches no files, but tells language servers of the
   files it changes and finds changed (N53). A server hears of each file
   fude writes, each open file it finds changed on disk, and each the

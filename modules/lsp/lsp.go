@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -64,6 +65,8 @@ const (
 	prepared                       // the hierarchy items under the cursor
 	itemPick                       // the menu of hierarchy items
 	hierarchy                      // a hierarchy item's places
+	answerPick                     // the answers to a server's question
+	pageJob                        // the browser, opening a page
 	resolveReq uint32 = 200        // a menu item being resolved, plus its index
 	actReq     uint32 = 300        // an action being resolved to act on, plus its index
 	searches   uint32 = 1000
@@ -103,6 +106,8 @@ type Module struct {
 	showing  bool                               // the menu is up
 	encoding string                             // the encoding of the menu's server
 	tree     tree                               // the hierarchy asked for
+
+	questions []question // what servers ask, oldest first
 }
 
 // New returns lsp.
@@ -113,7 +118,7 @@ func New() *Module {
 func (m *Module) Name() string { return "lsp" }
 
 func (m *Module) Subscribed() []string {
-	return []string{"lsp.published", "lsp.detached", "lsp.changed", "buffer.closed", "window.moved", "option.set", "config.reloaded"}
+	return []string{"lsp.published", "lsp.detached", "lsp.changed", "lsp.message", "buffer.closed", "window.moved", "option.set", "config.reloaded"}
 }
 
 func (m *Module) Registered() []api.Registration {
@@ -135,7 +140,7 @@ func (m *Module) Registered() []api.Registration {
 		{Kind: api.Plug, Name: "diagnostics", Keys: "<C-w>d", Help: "shows the diagnostics on the cursor's line in full", ID: showDiag, Enters: true},
 		{Kind: api.Plug, Name: "actions", Keys: "gra", Help: "lists the language server's actions for the cursor's place", ID: codeActions, Attached: true, Visual: true},
 		{Kind: api.Source, Name: "diagnostics", Help: "the diagnostics of every open buffer, the current buffer's first", ID: diagnosticsSrc},
-		{Kind: api.Command, Name: "lsp", Help: "opens the panel of language servers, or acts on the file's servers or a named one: restart, stop, disable or enable", ID: lspCmd, Complete: true},
+		{Kind: api.Command, Name: "lsp", Help: "opens the panel of language servers, or acts on the file's servers or a named one: restart, stop, disable or enable, or answers what one asks", ID: lspCmd, Complete: true},
 		{Kind: api.Plug, Name: "restart", Help: "restarts the language server under the cursor", ID: restartKey},
 		{Kind: api.Plug, Name: "stop", Help: "stops the language server under the cursor", ID: stopKey},
 		{Kind: api.Plug, Name: "disable", Help: "keeps the language server under the cursor off", ID: disableKey},
@@ -234,6 +239,12 @@ func (m *Module) Event(_ context.Context, name string, s api.Scope) (api.Result,
 		m.published(&res, s)
 	case "lsp.detached":
 		m.detached(&res, s, server)
+	case "lsp.message":
+		if s.About["method"] == "window/showDocument" {
+			m.showed(&res, s)
+		} else {
+			m.said(&res, s)
+		}
 	case "lsp.changed":
 		// The panel of language servers shows the new state, while it is open.
 		res.Show, _, _ = panel(s)
@@ -269,6 +280,12 @@ func (m *Module) Callback(_ context.Context, id uint32, s api.Scope) (api.Result
 		if err := s.About["error"]; !strings.HasPrefix(err, "no language server answered") {
 			res.Error = err
 		}
+		return res, nil
+	case id == pageJob:
+		res.Error = s.About["error"]
+		return res, nil
+	case id == answerPick:
+		m.answer(&res, s)
 		return res, nil
 	case id == menuID:
 		m.picked(&res, s)
@@ -345,8 +362,16 @@ func (m *Module) Callback(_ context.Context, id uint32, s api.Scope) (api.Result
 	return res, nil
 }
 
-func (m *Module) Work(context.Context, api.Job) (string, error) { return "", nil }
-func (m *Module) Close(context.Context) error                   { return nil }
+// Work runs the opener of a page a server shows.
+func (m *Module) Work(ctx context.Context, j api.Job) (string, error) {
+	out, err := exec.CommandContext(ctx, j.Argv[0], j.Argv[1:]...).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w: %s", strings.Join(j.Argv, " "), err, strings.TrimSpace(string(out)))
+	}
+	return "", nil
+}
+
+func (m *Module) Close(context.Context) error { return nil }
 
 // offers rewrites the error of a request no server offers, naming what was
 // asked in fude's words.

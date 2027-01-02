@@ -153,6 +153,8 @@ With several servers on a file:
   server is doing while it starts or works.
 - `:lsp` opens a panel with every server and its state, roots and files.
 - `:lsp restart` restarts the current file's servers.
+- A server's message shows with its name. When it asks something, `:lsp
+  answer` lists the answers. A page it shows opens in the browser.
 
 In the panel:
 

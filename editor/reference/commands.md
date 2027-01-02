@@ -1264,6 +1264,10 @@ filetype, or with a server's name after the word, on that server:
   enable`, even through `restart`
 - `enable` starts them again for the open files
 
+`:lsp answer` lists the answers to what a server asked, oldest question
+first. A question shows in the message area with its server's name and
+waits, so a key typed meanwhile never answers it.
+
 `<Tab>` completes the word, and after it the servers' names. A file no
 server is set for says so, and a guest may only open the float.
 
