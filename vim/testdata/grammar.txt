@@ -567,12 +567,18 @@
 "|a\nb\nc\nd\ne" ":2,+1d<CR>" "a\n|c\nd\ne"
 "abc|def\nab\nabcdef\nabcdef" ":3;4y<CR>" "abcdef\nab\nabc|def\nabcdef"
 "a\nb\n|c\nd" ":1,d<CR>" "|d"
+"a\n|b\nc" ":m-1<CR>" "a\n|b\nc"
+"|a\nb\nc" "jma1G:2m0<CR>'ax" "|\na\nc"
+"|a\nb\nc" ":1m2<CR>" "b\n|a\nc"
 
 # B87
 "|1x\n2\n3x\n4" ":g/x/d<CR>" "2\n|4"
 "|a\nb\nc" ":g/^/m0<CR>" "|c\nb\na"
 "|1x\n2\n3x" ":v/x/d<CR>" "1x\n|3x"
 "|ax\nb\ncx" ":g/x/s/x/y/<CR>" "ay\nb\n|cy"
+"|a\nax\nb\nac" ":g/a/j<CR>" "a ax\nb\n|ac"
+"|a\na\na\nb" ":g/a/.,+1d<CR>" "|"
+"|ax\nb\ncx" ":g/^/d<CR>" "|"
 
 # B88
 "|ax\nb\ncx" ":g/x/normal Az<CR>" "axz\nb\ncx|z"
@@ -580,6 +586,10 @@
 "|a\nb\nc" ":2,3normal ix<CR>" "a\nxb\n|xc"
 "|a\nbx" ":%norm fxD<CR>" "a\n|b"
 "|a\nbx\ncx" ":g/./norm fxD<CR>" "a\nb\n|c"
+"a|bc\nabc" ":normal x<CR>" "a|c\nabc"
+"a|bc" ":normal iX<CR>" "a|Xbc"
+"a|bc\nabc" ":.normal x<CR>" "|bc\nabc"
+"|abc def" "A<C-o>:normal 0x<CR>Y<Esc>" "|Ybc def"
 
 # B9
 "|a👍🏽b" "l" "a|👍🏽b"

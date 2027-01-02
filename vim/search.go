@@ -787,13 +787,17 @@ func (m *Machine) subLine() (int, int, []string, bool) {
 		return 0, 0, nil, false
 	}
 	t, c := m.h.Text(), m.h.Cursor()
-	first, last, rest, _, err := m.lineRange(t, c, m.line)
+	from, to, rest, _, err := m.lineRange(t, c, m.line)
+	if err != nil {
+		return 0, 0, nil, false
+	}
+	r, err := lines(t, from, to)
 	name, arg := exName(rest)
 	if cmd := exByName[name]; err != nil || cmd == nil || cmd.Name != "substitute" || len(arg) < 2 {
 		return 0, 0, nil, false
 	}
 	parts := splitDelim(arg[1:], arg[0])
-	return first, last, parts, parts[0] != ""
+	return r.First, r.Last, parts, parts[0] != ""
 }
 
 // replaceTilde puts the previous replacement in place of each ~ not after a

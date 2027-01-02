@@ -24,15 +24,21 @@ type exCommand struct {
 	run func(m *Machine, x exCall) error
 }
 
-// exCall is what an ex command gets from its command line. first and last
-// are the starts of the range's first and last lines, ranged says whether
-// the line had a range and zero whether it was line 0, above the first.
+// exCall is what an ex command gets from its command line.
 type exCall struct {
-	t            Text
-	c            int // the cursor
-	first, last  int
-	ranged, zero bool
-	name, arg    string
+	t     Text
+	c     int // the cursor
+	addrs int // how many addresses the range has
+	Range
+	name, arg string
+}
+
+// Range is the lines a command line starts with, by where the first and the
+// last start.
+type Range struct {
+	First, Last int
+	Given       bool // the line has a range, without which it is the cursor's line
+	Zero        bool // the last is line 0, above the first line, which First and Last give for it
 }
 
 // counted splits a count off the end of the argument, as :d, :y, :j, :>
@@ -47,15 +53,15 @@ func (x exCall) counted() (first, last int, arg string) {
 	}
 	n, err := strconv.Atoi(arg[i:])
 	if err != nil || n == 0 {
-		return x.first, x.last, x.arg
+		return x.First, x.Last, x.arg
 	}
-	return x.last, down(x.t, x.last, n-1), strings.TrimRight(arg[:i], " ")
+	return x.Last, down(x.t, x.Last, n-1), strings.TrimRight(arg[:i], " ")
 }
 
 // rangeOrAll returns the range, or every line when there is none.
 func (x exCall) rangeOrAll() (int, int) {
-	if x.ranged {
-		return x.first, x.last
+	if x.Given {
+		return x.First, x.Last
 	}
 	return 0, LineStart(x.t, x.t.Len())
 }
@@ -71,10 +77,10 @@ var (
 func init() {
 	exCommands = []exCommand{
 		{Command{"&&", nil, "", "repeats the last substitute with its flags"}, func(m *Machine, x exCall) error {
-			return m.substitute(x.first, x.last, m.lastSub.pattern, m.lastSub.rep, m.lastSub.flags)
+			return m.substitute(x.First, x.Last, m.lastSub.pattern, m.lastSub.rep, m.lastSub.flags)
 		}},
 		{Command{"&", nil, "", "repeats the last substitute without its flags"}, func(m *Machine, x exCall) error {
-			return m.substitute(x.first, x.last, m.lastSub.pattern, m.lastSub.rep, "")
+			return m.substitute(x.First, x.Last, m.lastSub.pattern, m.lastSub.rep, "")
 		}},
 		{Command{">", nil, "[>...] [count]", "indents the lines, or count lines from the last, once more for each >"}, (*Machine).exShift},
 		{Command{"<", nil, "[<...] [count]", "outdents the lines, or count lines from the last, once more for each <"}, (*Machine).exShift},
@@ -85,6 +91,9 @@ func init() {
 		{Command{"join", []string{"j"}, "[!] [count]", "joins the lines, or the line with the next, or count lines from the last. ! keeps their blanks"}, func(m *Machine, x exCall) error {
 			first, last, arg := x.counted()
 			m.h.SetCursor(first)
+			if x.addrs == 2 && first == last && x.First == x.Last {
+				return nil // a range that is one line has nothing to join
+			}
 			if err := m.join(max(x.t.LineOf(last)-x.t.LineOf(first), 1), !strings.HasPrefix(arg, "!")); err != nil {
 				return err
 			}
@@ -97,7 +106,7 @@ func init() {
 			if c := x.arg; len(c) != 1 || !(c[0] >= 'a' && c[0] <= 'z' || c[0] >= 'A' && c[0] <= 'Z') {
 				return errors.New("a mark is a letter from a to z or A to Z")
 			}
-			m.h.SetMark(rune(x.arg[0]), x.last)
+			m.h.SetMark(rune(x.arg[0]), x.Last)
 			return nil
 		}},
 		{Command{"move", []string{"m"}, "{address}", "moves the lines below the line at address, 0 for the top"}, (*Machine).exMove},
@@ -105,12 +114,21 @@ func init() {
 			m.hl = false
 			return nil
 		}},
-		{Command{"normal", []string{"norm"}, "[!] {keys}", "types keys in normal mode at the start of each line. ! leaves out the mappings"}, func(m *Machine, x exCall) error {
+		{Command{"normal", []string{"norm"}, "[!] {keys}", "types keys in normal mode at the cursor, or with a range at the start of each line. ! leaves out the mappings"}, func(m *Machine, x exCall) error {
 			keys, bang := strings.CutPrefix(x.arg, "!")
-			return m.normalLines(x.first, x.last, strings.TrimLeft(keys, " "), !bang)
+			keys = strings.TrimLeft(keys, " ")
+			if !x.Given {
+				m.h.BeginGroup()
+				defer m.h.EndGroup()
+				return m.typeKeys(keys, !bang)
+			}
+			return m.normalLines(x.First, x.Last, keys, !bang)
 		}},
 		{Command{"put", []string{"pu"}, "[!] [x]", "puts register x on lines of its own below the range's last line, or above it with ! or on line 0"}, (*Machine).exPut},
-		{Command{"redo", []string{"red"}, "", "redoes a change, as <C-r> does"}, func(m *Machine, _ exCall) error {
+		{Command{"redo", []string{"red"}, "", "redoes a change, as <C-r> does"}, func(m *Machine, x exCall) error {
+			if x.arg != "" {
+				return errors.New(":redo takes no argument")
+			}
 			return m.undo(false, 1)
 		}},
 		{Command{"retab", []string{"ret"}, "[!]", "rewrites leading blanks as spaces with expand_tab, or as tabs with !. Without a range, every line"}, func(m *Machine, x exCall) error {
@@ -126,7 +144,10 @@ func init() {
 			first, last := x.rangeOrAll()
 			return m.sortLines(first, last, x.arg)
 		}},
-		{Command{"undo", []string{"u"}, "", "undoes a change, as u does"}, func(m *Machine, _ exCall) error {
+		{Command{"undo", []string{"u"}, "", "undoes a change, as u does"}, func(m *Machine, x exCall) error {
+			if x.arg != "" {
+				return errors.New(":undo takes no argument")
+			}
 			return m.undo(true, 1)
 		}},
 		{Command{"vglobal", []string{"v", "g!"}, "/{pattern}/{command}", "runs command on each line that does not match. Without a range, every line"}, (*Machine).exGlobal},
@@ -162,15 +183,20 @@ func (m *Machine) ex(line string) error {
 	m.inner++
 	defer func() { m.inner-- }()
 	t, c := m.h.Text(), m.h.Cursor()
-	first, last, rest, ranged, err := m.lineRange(t, c, line)
+	from, to, rest, addrs, err := m.lineRange(t, c, line)
 	if err != nil {
 		return err
 	}
-	// Line 0 is the first line for any command but :put, which puts above
-	// it, and :m and :t, which take their address on their own.
-	zero := last < 0
-	first, last = max(first, 0), max(last, 0)
 	name, arg := exName(rest)
+	if name == "" {
+		// A line alone goes as near to it as the text has one.
+		from, to = min(max(from, 0), t.Lines()), min(max(to, 0), t.Lines())
+	}
+	r, err := lines(t, from, to)
+	if err != nil {
+		return err
+	}
+	r.Given = addrs > 0
 	// A | ends the command and starts another, unless a backslash is before
 	// it or the command takes | in its argument.
 	if i := bar(rest); i >= 0 && !takesBar(name, arg) {
@@ -180,14 +206,14 @@ func (m *Machine) ex(line string) error {
 		return m.ex(strings.TrimLeft(rest[i+1:], " "))
 	}
 	if name == "" {
-		if ranged {
+		if r.Given {
 			m.jumpFrom(c)
-			m.h.SetCursor(firstNonBlank(t, last, LineEnd(t, last)))
+			m.h.SetCursor(firstNonBlank(t, r.Last, LineEnd(t, r.Last)))
 		}
 		return nil
 	}
 	if cmd, ok := exByName[name]; ok {
-		return cmd.run(m, exCall{t, m.h.Cursor(), first, last, ranged, zero, name, arg})
+		return cmd.run(m, exCall{t, m.h.Cursor(), addrs, r, name, arg})
 	}
 	return m.h.Unhandled(":" + line)
 }
@@ -219,29 +245,37 @@ func takesBar(name, arg string) bool {
 // substitute, and with an empty pattern takes the last search's.
 func (m *Machine) exSubstitute(x exCall) error {
 	if x.arg == "" {
-		return m.substitute(x.first, x.last, m.lastSub.pattern, m.lastSub.rep, "")
+		return m.substitute(x.First, x.Last, m.lastSub.pattern, m.lastSub.rep, "")
 	}
 	parts := splitDelim(x.arg[1:], x.arg[0])
 	for len(parts) < 3 {
 		parts = append(parts, "")
 	}
 	pat := cmp.Or(parts[0], m.search.pattern)
-	return m.substitute(x.first, x.last, pat, parts[1], parts[2])
+	return m.substitute(x.First, x.Last, pat, parts[1], parts[2])
 }
 
 // exMove runs :m, :t and :co.
 func (m *Machine) exMove(x exCall) error {
-	target, rest, ok, err := m.address(x.t, x.c, x.arg)
+	n, rest, ok, err := m.address(x.t, x.c, x.arg)
 	if err != nil {
 		return err
 	}
 	if !ok || rest != "" {
 		return errors.New("bad destination: " + x.arg)
 	}
-	if x.name[0] == 'm' {
-		return m.moveLines(x.first, x.last, target, ":m")
+	r, err := lines(x.t, n, n)
+	if err != nil {
+		return err
 	}
-	return m.putLines(x.t.Slice(x.first, LineEnd(x.t, x.last)), target, ":t")
+	target := r.Last
+	if r.Zero {
+		target = -1
+	}
+	if x.name[0] == 'm' {
+		return m.moveLines(x.First, x.Last, target, ":m")
+	}
+	return m.putLines(x.t.Slice(x.First, LineEnd(x.t, x.Last)), target, ":t")
 }
 
 // exPut runs :put, which puts the register named by its argument, or else
@@ -260,11 +294,11 @@ func (m *Machine) exPut(x exCall) error {
 	case !ok:
 		return fmt.Errorf("nothing in register %c", reg)
 	}
-	target := x.last
-	if above || x.zero {
+	target := x.Last
+	if above || x.Zero {
 		target = -1
-		if x.last > 0 {
-			target = LineStart(x.t, x.last-1)
+		if x.Last > 0 {
+			target = LineStart(x.t, x.Last-1)
 		}
 	}
 	return m.putLines(strings.TrimSuffix(r.text, "\n"), target, ":put")
@@ -317,12 +351,28 @@ func (m *Machine) exGlobal(x exCall) error {
 	return m.global(first, last, parts[0], strings.Join(parts[1:], string(x.arg[0])), x.name == "g" || x.name == "global")
 }
 
-// LineRange reads the range line starts with, for the host's own commands:
-// the starts of its first and last lines, the rest of line, and whether it
-// had a range. Without one it is the cursor's line. Line 0 is the first.
-func (m *Machine) LineRange(line string) (first, last int, rest string, ranged bool, err error) {
-	first, last, rest, ranged, err = m.lineRange(m.h.Text(), m.h.Cursor(), line)
-	return max(first, 0), max(last, 0), rest, ranged, err
+// LineRange reads the range line starts with, for the host's own commands,
+// and the rest of line.
+func (m *Machine) LineRange(line string) (Range, string, error) {
+	t := m.h.Text()
+	from, to, rest, addrs, err := m.lineRange(t, m.h.Cursor(), line)
+	if err != nil {
+		return Range{}, "", err
+	}
+	r, err := lines(t, from, to)
+	r.Given = addrs > 0
+	return r, rest, err
+}
+
+// lines returns the range of lines from and to, counted from 1, or an error
+// when the text has no such line.
+func lines(t Text, from, to int) (Range, error) {
+	for _, n := range []int{from, to} {
+		if n < 0 || n > t.Lines() {
+			return Range{}, fmt.Errorf("no line %d", n)
+		}
+	}
+	return Range{First: t.LineStart(max(from-1, 0)), Last: t.LineStart(max(to-1, 0)), Zero: to == 0}, nil
 }
 
 // sortLines sorts the lines from first to last, as :sort does (B156). The
@@ -467,31 +517,40 @@ func (m *Machine) exYank(x exCall) error {
 func (m *Machine) moveLines(first, last, target int, label string) error {
 	t := m.h.Text()
 	end := LineEnd(t, last)
-	if target >= first && target <= last {
+	if target >= first && target < last {
 		return errors.New("cannot move lines into themselves")
 	}
 	block := t.Slice(first, end)
-	var e Edit
+	// The lines passed over are not edited, so their marks stay on them.
+	var edits []Edit
 	var landed int // where the block starts afterwards
-	if target < first {
+	if target <= last {
 		at := 0
 		if target >= 0 {
 			at = LineEnd(t, target) + 1
 		}
-		if at == first {
+		if at == first || target == last {
 			m.cursorOnLast(first, block)
 			return nil
 		}
-		e = Edit{Start: at, End: end, Text: block + "\n" + strings.TrimSuffix(t.Slice(at, first), "\n")}
+		edits = []Edit{{Start: at, End: at, Text: block + "\n"}, {Start: first - 1, End: end}}
 		landed = at
 	} else {
 		tend := LineEnd(t, target)
-		middle := t.Slice(end+1, tend)
-		e = Edit{Start: first, End: tend, Text: middle + "\n" + block}
-		landed = first + len(middle) + 1
+		edits = []Edit{{Start: first, End: end + 1}, {Start: tend, End: tend, Text: "\n" + block}}
+		landed = first + tend - end
 	}
-	if err := m.apply([]Edit{e}, label); err != nil {
+	moved := map[rune]int{}
+	for _, name := range "abcdefghijklmnopqrstuvwxyz<>" {
+		if p, ok := m.h.Mark(name); ok && p >= first && p <= end {
+			moved[name] = landed + p - first
+		}
+	}
+	if err := m.apply(edits, label); err != nil {
 		return err
+	}
+	for name, p := range moved {
+		m.h.SetMark(name, p)
 	}
 	m.cursorOnLast(landed, block)
 	return nil
@@ -577,8 +636,10 @@ func (m *Machine) moveSelection(n int, label string) error {
 }
 
 // global runs cmd on every line from first to last that matches pat, or that
-// does not when match is false, as one undo step. Marks track each matching
-// line while cmd changes the text.
+// does not when match is false, as one undo step. Two marks track each of
+// those lines while cmd changes the text, one on its start and one after its
+// line break. A line cmd deleted or joined to the one before has them in one
+// place, or no longer starts where the first is, and is left out.
 func (m *Machine) global(first, last int, pat, cmd string, match bool) error {
 	if pat == "" {
 		pat = m.search.pattern
@@ -590,6 +651,7 @@ func (m *Machine) global(first, last int, pat, cmd string, match bool) error {
 	m.search.typed = m.search.typed || pat != m.search.pattern
 	m.search.pattern, m.search.forward, m.hl = pat, true, true
 	t := m.h.Text()
+	size := t.Len()
 	var found []int
 	for ls := first; ; ls = LineEnd(t, ls) + 1 {
 		if (len(p.all(t, ls, LineEnd(t, ls))) > 0) == match {
@@ -600,13 +662,18 @@ func (m *Machine) global(first, last int, pat, cmd string, match bool) error {
 		}
 	}
 	for i, ls := range found {
-		m.h.SetMark(globalMark+rune(i), ls)
+		m.h.SetMark(globalMark+rune(2*i), ls)
+		m.h.SetMark(globalMark+rune(2*i+1), min(LineEnd(t, ls)+1, t.Len()))
 	}
 	m.h.BeginGroup()
 	defer m.h.EndGroup()
-	for i := range found {
-		pos, _ := m.h.Mark(globalMark + rune(i))
-		m.h.SetCursor(LineStart(m.h.Text(), pos))
+	for i, ls := range found {
+		pos, _ := m.h.Mark(globalMark + rune(2*i))
+		after, _ := m.h.Mark(globalMark + rune(2*i+1))
+		if pos == after && ls < size || pos != LineStart(m.h.Text(), pos) {
+			continue
+		}
+		m.h.SetCursor(pos)
 		if err := m.ex(cmd); err != nil {
 			return err
 		}
@@ -623,8 +690,7 @@ const (
 )
 
 // normalLines runs keys in normal mode at the start of each line from first
-// to last, through the mappings when mapped, as one undo step, ending any
-// command left unfinished.
+// to last as one undo step.
 func (m *Machine) normalLines(first, last int, keys string, mapped bool) error {
 	t := m.h.Text()
 	n := 1
@@ -642,15 +708,28 @@ func (m *Machine) normalLines(first, last int, keys string, mapped bool) error {
 			break
 		}
 		m.h.SetCursor(ls)
-		// A key that failed on the line before stops only that line.
-		m.beep = false
-		if err := m.run(Keys(keys), mapped); err != nil {
+		if err := m.typeKeys(keys, mapped); err != nil {
 			return err
 		}
-		for m.mode != Normal || !m.idle() {
-			if err := m.feed("<Esc>"); err != nil {
-				return err
-			}
+	}
+	return nil
+}
+
+// typeKeys runs keys in normal mode at the cursor, through the mappings when
+// mapped, and ends any command they leave unfinished.
+func (m *Machine) typeKeys(keys string, mapped bool) error {
+	// A <C-o> that ran :normal is over once :normal is, not its first key.
+	oneshot := m.oneshot
+	m.oneshot = false
+	defer func() { m.oneshot = oneshot }()
+	// A key that failed before, as on the line before, stops only that run.
+	m.beep = false
+	if err := m.run(Keys(keys), mapped); err != nil {
+		return err
+	}
+	for m.mode != Normal || !m.idle() {
+		if err := m.feed("<Esc>"); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -658,50 +737,51 @@ func (m *Machine) normalLines(first, last int, keys string, mapped bool) error {
 
 // lineRange parses a leading range: %, or one or two addresses joined by a
 // comma, or by a semicolon, which moves the cursor to the first line before
-// the second is read. It returns the starts of the first and last lines,
-// -1 for line 0, the rest of s, and whether s had a range. Without one both
-// lines are the cursor's.
-func (m *Machine) lineRange(t Text, c int, s string) (int, int, string, bool, error) {
+// the second is read. An address left out is the cursor's line. It returns
+// the first and last lines, which the text may not have, the rest of s, and
+// how many addresses s had. Without one both lines are the cursor's.
+func (m *Machine) lineRange(t Text, c int, s string) (int, int, string, int, error) {
 	if rest, ok := strings.CutPrefix(s, "%"); ok {
-		return 0, LineStart(t, t.Len()), rest, true, nil
+		return 1, t.Lines(), rest, 2, nil
 	}
 	first, rest, ok, err := m.address(t, c, s)
-	if err != nil || !ok {
-		return LineStart(t, c), LineStart(t, c), s, false, err
+	if err != nil || !ok && !strings.HasPrefix(s, ",") && !strings.HasPrefix(s, ";") {
+		return first, first, s, 0, err
 	}
-	last := first
+	last, n := first, 1
 	if rest != "" && (rest[0] == ',' || rest[0] == ';') {
 		if rest[0] == ';' {
 			// The cursor keeps its column, as far as the line reaches.
-			c = clamp(t, m.atGoal(t, max(first, 0), m.keptColumn(t, c)))
+			ls := t.LineStart(min(max(first, 1), t.Lines()) - 1)
+			c = clamp(t, m.atGoal(t, ls, m.keptColumn(t, c)))
 			m.h.SetCursor(c)
 		}
-		// A second address left out is the cursor's line.
 		l, r, _, err := m.address(t, c, rest[1:])
 		if err != nil {
-			return 0, 0, "", false, err
+			return 0, 0, "", 0, err
 		}
-		last, rest = l, r
+		last, rest, n = l, r, 2
 	}
-	return min(first, last), max(first, last), rest, true, nil
+	return min(first, last), max(first, last), rest, n, nil
 }
 
 // address parses one line address: a line number, ., $, a mark such as 'a,
 // /pat/ or ?pat?, then any +N and -N offsets. An offset alone counts from the
-// cursor's line. It returns the line's start, or -1 for line 0.
+// cursor's line. It returns the line counted from 1, which the text may not
+// have, and the cursor's line when s starts with no address.
 func (m *Machine) address(t Text, c int, s string) (int, string, bool, error) {
-	line, ok := LineStart(t, c), true
+	line, ok := t.LineOf(c)+1, true
 	switch {
 	case strings.HasPrefix(s, "."):
 		s = s[1:]
 	case strings.HasPrefix(s, "$"):
-		line, s = LineStart(t, t.Len()), s[1:]
+		line, s = t.Lines(), s[1:]
 	case strings.HasPrefix(s, "'") && len(s) > 1:
 		p, set := m.mark(t, c, rune(s[1]))
 		if !set {
 			return 0, s, false, errors.New("mark not set")
 		}
-		line, s = LineStart(t, p), s[2:]
+		line, s = t.LineOf(p)+1, s[2:]
 	case strings.HasPrefix(s, "/") || strings.HasPrefix(s, "?"):
 		// The search starts on the line after the cursor's, or before it.
 		parts := splitDelim(s[1:], s[0])
@@ -713,19 +793,16 @@ func (m *Machine) address(t Text, c int, s string) (int, string, bool, error) {
 		if k == failed {
 			return 0, s, false, errors.New(m.msg)
 		}
-		line = LineStart(t, p)
+		line = t.LineOf(p) + 1
 		s = strings.Join(parts[1:], string(s[0]))
 	default:
 		i := 0
 		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 			i++
 		}
-		switch n, _ := strconv.Atoi(s[:i]); {
-		case i > 0 && n == 0:
-			line = -1
-		case i > 0:
-			line = down(t, 0, n-1)
-		default:
+		if i > 0 {
+			line, _ = strconv.Atoi(s[:i])
+		} else {
 			ok = len(s) > 0 && (s[0] == '+' || s[0] == '-')
 		}
 		s = s[i:]
@@ -739,11 +816,10 @@ func (m *Machine) address(t Text, c int, s string) (int, string, bool, error) {
 		if i > 1 {
 			n, _ = strconv.Atoi(s[1:i])
 		}
-		if s[0] == '+' {
-			line = down(t, max(line, 0), n)
-		} else {
-			line = up(t, max(line, 0), n)
+		if s[0] == '-' {
+			n = -n
 		}
+		line += n
 		s = s[i:]
 	}
 	return line, s, ok, nil

@@ -33,12 +33,12 @@ type Module struct {
 }
 
 // run is a command that runs for the buffer buf. It reads the text from
-// start to end, or none. Its output replaces that text, goes below it, or
-// shows.
+// start to end, or none. Its output replaces that text, goes below it or
+// above the text's first line, or shows.
 type run struct {
-	buf, cmd, text string
-	start, end     int
-	filter, below  bool
+	buf, cmd, text       string
+	start, end           int
+	filter, below, above bool
 }
 
 // New returns shell.
@@ -51,7 +51,7 @@ func (m *Module) Subscribed() []string { return nil }
 func (m *Module) Registered() []api.Registration {
 	return []api.Registration{
 		{Kind: api.Command, Name: "!", Args: "{cmd}", Paths: true, Help: "runs cmd in the shell, with % as the file's name, or with a range puts the lines through it", ID: shell, Host: true},
-		{Kind: api.Command, Name: "read", Short: []string{"r"}, Args: "{file} | !{cmd}", Paths: true, Help: "puts a file, or what cmd writes, below the line", ID: read},
+		{Kind: api.Command, Name: "read", Short: []string{"r"}, Args: "{file} | !{cmd}", Paths: true, Help: "puts a file, or what cmd writes, below the line, or above the first with :0r", ID: read},
 	}
 }
 
@@ -67,9 +67,9 @@ func (m *Module) Call(_ context.Context, id uint32, s api.Scope, _ ...int) (api.
 	return m.shell(s), nil
 }
 
-// read puts the text of the file :r names below the range's last line.
-// With !cmd it puts what the command writes there, as :! with a bang
-// does, which a guest may not run (B156, B244).
+// read puts the text of the file :r names below the range's last line, or
+// above the first line for line 0. With !cmd it puts what the command writes
+// there, as :! with a bang does, which a guest may not run (B156, B244).
 func (m *Module) read(s api.Scope) api.Result {
 	arg := strings.TrimSpace(s.About["args"])
 	last, _ := strconv.Atoi(s.About["last"])
@@ -91,10 +91,19 @@ func (m *Module) read(s api.Scope) api.Result {
 		return api.Result{Error: err.Error()}
 	}
 	if out := strings.TrimSuffix(string(text), "\n"); out != "" {
-		at := lineEnd(t, last)
-		return api.Result{Edits: []api.Edit{{Start: at, End: at, Text: "\n" + out}}}
+		return put(lineEnd(t, last), s.About["above"] == "true", out)
 	}
 	return api.Result{}
+}
+
+// put puts out on lines of its own after the line that ends at end, or
+// above the first line, with the cursor on the first of them.
+func put(end int, above bool, out string) api.Result {
+	e, pos := api.Edit{Start: end, End: end, Text: "\n" + out}, end+1
+	if above {
+		e, pos = api.Edit{Text: out + "\n"}, 0
+	}
+	return api.Result{Edits: []api.Edit{e}, Jump: &api.Jump{Pos: pos}}
 }
 
 // lineEnd is where the line holding pos ends, before its line break.
@@ -129,7 +138,7 @@ func (m *Module) shell(s api.Scope) api.Result {
 		}
 		input = t.Slice(first, end) + "\n"
 	case s.About["bang"] == "true":
-		r.start, r.below = end, true
+		r.start, r.below, r.above = end, true, s.About["above"] == "true"
 	case s.About["ranged"] == "true":
 		r.text, r.filter = t.Slice(first, end), true
 		input = r.text + "\n"
@@ -165,7 +174,7 @@ func (m *Module) Callback(_ context.Context, id uint32, s api.Scope) (api.Result
 	case r.below && out == "":
 		return api.Result{}, nil
 	case r.below:
-		return api.Result{Edits: []api.Edit{{Start: min(r.start, s.Text.Len()), End: min(r.start, s.Text.Len()), Text: "\n" + out}}}, nil
+		return put(min(r.start, s.Text.Len()), r.above, out), nil
 	case strings.Count(out, "\n") > 10:
 		return api.Result{Show: &api.Panel{Unnumbered: true, Title: "[!" + r.cmd + "]", Text: out}}, nil
 	}

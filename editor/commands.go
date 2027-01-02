@@ -26,13 +26,11 @@ type command struct {
 }
 
 // call is what an editor command gets from its command line. force says
-// whether ! followed the name, and first and last are the starts of the
-// range's first and last lines.
+// whether ! followed the name.
 type call struct {
-	name, arg   string
-	force       bool
-	first, last int
-	ranged      bool
+	name, arg string
+	force     bool
+	vim.Range
 }
 
 // commands are the editor's ex commands, plugs the commands keys run, and

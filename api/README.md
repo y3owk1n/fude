@@ -114,7 +114,7 @@ A `Scope` holds what a call reads:
   - `session`, an id no other session of this fude has
   - `servers`, the language servers attached to it
   - `indent` and `tab`, the buffer's indent and tab widths
-  - a command's `args`, `bang`, `first`, `last` and `ranged`
+  - a command's `args`, `bang`, `first`, `last` and `ranged`, and `above`, which is `true` when its range is line 0, above the first
   - `title`, for a buffer with a title, such as a panel
   - `top`, where its text starts, and `bottom`, the end of the line one window height below, for a call about the current window
   - `key`, the key typed, for a call that captured the keys

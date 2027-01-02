@@ -30,12 +30,14 @@ A range of lines may come before the name.
   swaps two given last line first.
 - After `;` the cursor moves to the first line, so the second counts from
   it, as `:5;+2` is lines 5 to 7.
-- A second address left out is the cursor's line.
+- An address left out is the cursor's line, as in `:,5d`.
+- A line past the last one stops the command, which says "no line" and its
+  number.
 
 An address is one of these, then any number of `+n` and `-n`:
 
-- A line number. 0 is above the first line for `:move` and `:copy`, and
-  the first line for the rest.
+- A line number. 0 is above the first line for `:move`, `:copy` and
+  `:read`, and the first line for the rest.
 - `.` for the cursor's line and `$` for the last.
 - `'a` for the line of mark a. `'<` and `'>` are the ends of the last
   selection, so `:` in visual mode starts the line with `'<,'>`.
@@ -300,6 +302,7 @@ without a range, as `J` does.
 
 - Each joined line loses its leading blanks and one space goes between,
   but none after a blank, before a `)` or for an empty line.
+- A range of one line given twice, as `:2,2j`, joins nothing.
 - With `!` nothing goes between and no blanks go.
 - The cursor goes to the joined line's first non-blank.
 - On the last line it does nothing.
@@ -329,7 +332,8 @@ other says so.
 Moves the range's lines below the line at address, or above the first line
 for 0. The cursor goes to the first non-blank of the last line moved. Lines
 cannot move below one of their own, which says "cannot move lines into
-themselves". Without an address it says "bad destination".
+themselves". Without an address it says "bad destination". Marks on the
+lines go with them.
 
 ```keys
 "|a\nb\nc" ":m$<CR>" "b\nc\n|a"
@@ -345,13 +349,14 @@ does. `<C-l>` does the same.
 
 ## :normal
 
-Types the keys on each line of the range, or the cursor's line, as typed
-in normal mode with the cursor at the line's start. Mappings apply, as for
-keys typed. After each line fude types `<Esc>` until normal mode is idle
-again, so `Ax` adds an x and leaves insert mode. The whole run is one
-undo step. `:normal!` types the keys without the mappings.
+Types the keys as in normal mode, at the cursor. With a range it types them
+once on each line, with the cursor at the line's start. Mappings apply, as for
+keys typed. After them fude types `<Esc>` until normal mode is idle again,
+so `Ax` adds an x and leaves insert mode. The whole run is one undo step.
+`:normal!` types the keys without the mappings.
 
 ```keys
+"a|bc" ":normal x<CR>" "a|c"
 "|a\nb" ":%norm Ax<CR>" "ax\nb|x"
 "|a b\nc d" ":%normal wD<CR>" "a \nc| "
 ```
@@ -464,7 +469,7 @@ leaves, and fude goes on for the other sessions.
 
 ## :redo
 
-Redoes one change, as `<C-r>` does.
+Redoes one change, as `<C-r>` does. It takes no argument.
 
 ```keys
 "|ab" "x:undo<CR>:redo<CR>" "|b"
@@ -688,7 +693,7 @@ does. `:tabprevious n` goes n pages back. `:tabNext` is the same.
 
 ## :undo
 
-Undoes one change, as `u` does.
+Undoes one change, as `u` does. It takes no argument.
 
 ```keys
 "|ab" "x:undo<CR>" "|ab"
@@ -1325,7 +1330,8 @@ Shows the working directory in the message line. `:cd` changes it.
 ## :read
 
 `:r file` puts the file's text below the cursor's line, or below the last
-line of a range.
+line of a range. `:0r` puts it above the first line. The cursor goes to the
+first line put in.
 
 - `:r !cmd` puts there what cmd writes, run as `:!` runs it.
 - A file that cannot be read says why.

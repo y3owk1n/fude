@@ -451,6 +451,10 @@ func TestB156Read(t *testing.T) {
 	if feed(e, "gg:r in.txt<CR>"); text(e) != "a\nread\nb" {
 		t.Fatalf(":r in.txt made %q", text(e))
 	}
+	// :0r puts it above the first line.
+	if feed(e, "G:0r in.txt<CR>ix<Esc>"); text(e) != "xread\na\nread\nb" {
+		t.Fatalf(":0r in.txt made %q", text(e))
+	}
 }
 
 // B423

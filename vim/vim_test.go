@@ -1153,6 +1153,7 @@ func TestB156TextCommands(t *testing.T) {
 		{"z\n|c\nb\na", ":2,3sort<CR>", "z\n|b\nc\na"},
 		{"|a\n  b\nc", ":join<CR>", "|a b\nc"},
 		{"|a\nb\nc", ":1,3j!<CR>", "|abc"},
+		{"|a\nb\nc\nd", ":2,2j<CR>", "a\n|b\nc\nd"},
 	} {
 		if got, _, _ := run(t, c.start, c.keys); got != c.want {
 			t.Errorf("%s on %q made %q, want %q", c.keys, c.start, got, c.want)
@@ -1175,6 +1176,29 @@ func TestB156TextCommands(t *testing.T) {
 	for keys, want := range map[string]string{"!j": ":.,.+1!", "!!": ":.!", "Vj!": ":.,.+1!"} {
 		if _, _, m := run(t, "|a\nb\nc", keys); m.Line() != want {
 			t.Errorf("%s opened %q, want %q", keys, m.Line(), want)
+		}
+	}
+}
+
+// B619
+func TestB619Addresses(t *testing.T) {
+	for _, c := range []struct{ start, keys, want string }{
+		{"|a\nb\nc", ":,2d<CR>", "|c"},
+		{"|a\nb\nc", ":;+1d<CR>", "|c"},
+	} {
+		if got, _, _ := run(t, c.start, c.keys); got != c.want {
+			t.Errorf("%s on %q made %q, want %q", c.keys, c.start, got, c.want)
+		}
+	}
+	for _, line := range []string{"9d", "2,9d", "$+1d"} {
+		h := &host{text: "a\nb\nc"}
+		m := vim.New(h)
+		var err error
+		for _, k := range vim.Keys(":" + line + "<CR>") {
+			err = errors.Join(err, m.Feed(k))
+		}
+		if err == nil || !strings.HasPrefix(err.Error(), "no line ") || h.text != "a\nb\nc" {
+			t.Errorf(":%s left %q and said %v, want it refused", line, h.text, err)
 		}
 	}
 }
