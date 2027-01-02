@@ -1906,6 +1906,9 @@ Where fude departs, the line says so and cites the departure in
   wrapping at the ends. `z=` lists the words of the list closest to the
   one under the cursor, and the one chosen replaces it. `zg` adds the
   word under the cursor to `words.txt`, so spell passes it.
+- B634 [3] `zug` takes the word under the cursor out of `words.txt`, and
+  says so when it is not there. A count on `z=` picks that word without a
+  list, and one on `]s` and `[s` goes that many words.
 
 ## Plugins
 

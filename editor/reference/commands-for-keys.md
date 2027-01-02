@@ -1052,7 +1052,7 @@ line and options, and the same current window.
 `]s` by default. Goes to the start of the next word spell finds after the
 cursor, wrapping from the end of the text to its start.
 
-- A count does nothing.
+- With a count it goes that many words on.
 - With `spell.enabled` off it says so, and `:set spell.enabled true`
   turns it on.
 - While the word list is still being read it says so.
@@ -1062,7 +1062,8 @@ cursor, wrapping from the end of the text to its start.
 
 `[s` by default. Goes to the start of the word spell finds before the
 cursor, wrapping from the start of the text to its end, as
-`<Plug>(spell.next)` does forward.
+`<Plug>(spell.next)` does forward. With a count it goes back that many
+words.
 
 ## <Plug>(spell.suggest)
 
@@ -1073,7 +1074,15 @@ changed, closest first.
 - The one picked replaces the word, keeping its capital first letter.
 - If the text changed since, the word stays and the message says why.
 - With no word under the cursor, or no close words, it says so.
+- A count picks that word at once, so `1z=` takes the closest without
+  listing any.
 - It works only with `spell.enabled` on.
+
+## <Plug>(spell.undo_good)
+
+`zug` by default. Takes the word under the cursor out of `words.txt`, the
+words `zg` added. Spell then finds it again, unless the word list has it.
+When `words.txt` does not have the word, the message says so.
 
 ## <Plug>(spell.good)
 

@@ -127,7 +127,8 @@ Underlines the words the word list lacks. Off unless set.
 - In other files it underlines in the comments and strings.
 - `]s` and `[s` go to them.
 - `z=` lists words for the one under the cursor.
-- `zg` adds the word under the cursor to your words.
+- `zg` adds the word under the cursor to your words, and `zug` takes it
+  out.
 - A filetype table may turn it on, as `[filetype.markdown] spell = true`.
 
 ## inc_search
