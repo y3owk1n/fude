@@ -807,6 +807,7 @@ fails leaves the file as it was and says why.
 - A file changed on disk since fude read it asks before fude writes over
   it, and `:w!` writes without asking.
 - A buffer with no file says "no file name", and a read-only file says so.
+- When its folder does not exist, fude asks before it creates it.
 - The file keeps its encoding, which is UTF-8 with a byte order mark or
   without, UTF-16 or Latin-1. When the text has a character Latin-1 does
   not have, fude asks whether to write UTF-8 instead.

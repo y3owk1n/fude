@@ -3,6 +3,7 @@ package editor
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -67,14 +68,36 @@ func (e *Session) writeTo(b *buffer, path string, force bool) error {
 	if err != nil {
 		kind = fileCreated
 	}
-	f := b.file
-	f.path = path
-	n, err := f.write(b.text.Snapshot())
-	if err != nil {
-		return err
+	return e.inFolder(path, func() error {
+		f := b.file
+		f.path = path
+		n, err := f.write(b.text.Snapshot())
+		if err != nil {
+			return err
+		}
+		e.filesChanged(fileChange{path, kind})
+		e.message = fmt.Sprintf("\"%s\" %dB written", path, n)
+		return nil
+	})
+}
+
+// inFolder runs write, which writes to path. When path's folder does not
+// exist, it asks first and creates it (B627).
+func (e *Session) inFolder(path string, write func() error) error {
+	dir := filepath.Dir(path)
+	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
+		return write()
 	}
-	e.filesChanged(fileChange{path, kind})
-	e.message = fmt.Sprintf("\"%s\" %dB written", path, n)
+	e.confirm(fmt.Sprintf("the folder %s does not exist, create it?", dir), func(yes bool) {
+		if !yes {
+			return
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			e.message = fmt.Sprintf("create %s: %v", dir, err)
+			return
+		}
+		e.report(write())
+	})
 	return nil
 }
 
@@ -275,8 +298,10 @@ func (e *Session) write(b *buffer, force bool, then func()) error {
 		return nil
 	}
 	// The modules that hear buffer.saving change the text first (B282).
-	e.saving(b, func() { e.writeOut(b, then) })
-	return nil
+	return e.inFolder(b.file.path, func() error {
+		e.saving(b, func() { e.writeOut(b, then) })
+		return nil
+	})
 }
 
 // writeOut writes b's text to its file, then runs then.
