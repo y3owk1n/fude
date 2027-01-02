@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -345,18 +346,22 @@ func builtins(e *Session) {
 func Start(args []string) (*Session, error) {
 	var paths, cmds []string
 	var places [][2]int
+	piped := -1 // which buffer takes standard input
 	for _, a := range args {
 		if cmd, ok := strings.CutPrefix(a, "+"); ok {
 			cmds = append(cmds, cmp.Or(cmd, "$"))
 			continue
 		}
 		path, line, col := fileAt(a)
+		if a == "-" {
+			path, piped = "", len(paths)
+		}
 		paths, places = append(paths, path), append(places, [2]int{line, col})
 	}
 	// A restart opens the saved session's files instead (B170).
 	restored, restoreErr := restartSession()
 	if restored != nil {
-		paths, places, cmds = nil, nil, nil
+		paths, places, cmds, piped = nil, nil, nil, -1
 		for _, b := range restored.Buffers {
 			paths = append(paths, b.Path)
 		}
@@ -377,6 +382,11 @@ func Start(args []string) (*Session, error) {
 	}
 	if err := e.recall(); err != nil {
 		e.message = err.Error()
+	}
+	if piped >= 0 {
+		if err := e.readInput(e.bufs[piped]); err != nil {
+			return nil, err
+		}
 	}
 	if restored != nil {
 		e.restoreSession(*restored)
@@ -411,6 +421,27 @@ func Start(args []string) (*Session, error) {
 		}
 	})
 	return e, nil
+}
+
+// readInput puts standard input in b as an edit, so b has no file and its
+// text is unsaved (B628).
+func (e *Session) readInput(b *buffer) error {
+	in, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return fmt.Errorf("read standard input: %w", err)
+	}
+	f, text := file{eol: true}.decode(string(in))
+	if f.readonly {
+		return errors.New("standard input is not text")
+	}
+	if b.file = f; text == "" {
+		return nil
+	}
+	err = b.text.Apply(kernel.Transaction{Origin: e.origin, Label: "input", Time: e.now(), Edits: []kernel.Edit{{Text: text}}})
+	if b == e.win.buf {
+		e.setCursor(0)
+	}
+	return err
 }
 
 // fileAt splits a path:N or path:N:M that names no file into the path, line

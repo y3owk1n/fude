@@ -203,6 +203,7 @@ func help() {
 usage:
   fude [flags] [+<cmd>...] [<file>[:<line>[:<byte>]]...]
   fude <command> [flags] [<args>]
+  <program> | fude [<file>... -]
 
 commands:
 `)
@@ -551,6 +552,10 @@ func edit(cmd string, words []string, flags map[string]string, remove func()) er
 	}
 	// Start reads RestartEnv and unsets it.
 	restarted := os.Getenv(editor.RestartEnv) != ""
+	// With no files, fude reads what is piped in without a - (B628).
+	if in, err := os.Stdin.Stat(); cmd == "" && len(words) == 0 && !restarted && !native && err == nil && (in.Mode().IsRegular() || in.Mode()&fs.ModeNamedPipe != 0) {
+		words = []string{"-"}
+	}
 	e, err := editor.Start(words)
 	if err != nil {
 		return err

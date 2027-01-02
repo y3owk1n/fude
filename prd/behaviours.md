@@ -30,6 +30,10 @@ Where fude departs, the line says so and cites the departure in
   outside UTF-16, or with both whole UTF-8 characters and bytes that are
   not UTF-8, is in none of these. Git's signs, its staging and blame
   compare the file in its own encoding.
+- B628 [1] `git diff | fude` and `fude < file` open what fude reads from
+  standard input. The buffer has no file and is modified, and the cursor is
+  at its start. Among files, `-` stands for that buffer. fude refuses
+  input that is not text. With `--gui`, only `-` reads it.
 - B5 [1] `:q` on a modified buffer refuses and names the buffer. `:q!` quits.
 - B80 [1] `fude a b` opens both as buffers. `fude a:N` opens a at line N
   and `fude a:N:M` at byte M of it, unless a file has that whole name.
