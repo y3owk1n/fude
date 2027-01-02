@@ -238,7 +238,8 @@ func bar(s string) int {
 // and :w !.
 func takesBar(name, arg string) bool {
 	switch name {
-	case "g", "global", "v", "vglobal", "g!", "normal", "norm", "terminal", "term", "ter", "!":
+	case "g", "global", "v", "vglobal", "g!", "normal", "norm", "terminal", "term", "ter", "!",
+		"windo", "bufdo", "tabdo", "cdo", "cfdo":
 		return true
 	case "r", "read", "w", "write":
 		return strings.HasPrefix(arg, "!")

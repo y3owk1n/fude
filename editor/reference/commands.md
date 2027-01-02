@@ -689,6 +689,25 @@ Opens a new tab page after the current one, with a window on the file, or
 on a new empty buffer without one. Each page has its own windows, floats
 and current window.
 
+## :tabdo
+
+Runs the command in each tab page, from the first. It shows each page in
+turn and runs the command in its current window, as typed after `:`, so
+`:tabdo write` writes the file each page shows.
+
+- The command takes the rest of the line, so `:tabdo s/a/b/ | write` runs
+  both in each page.
+- The last page stays shown.
+- When the command fails, the run stops there and the message says why.
+
+## :tabfirst
+
+Goes to the first tab page. `:tabrewind` is the same.
+
+## :tablast
+
+Goes to the last tab page.
+
 ## :tabnext
 
 Goes to the next tab page, and after the last to the first, as `gt` does.
@@ -755,8 +774,9 @@ Runs the command on each line that does not match the pattern, as
 
 Runs the command in each window, from the top left. It moves to each
 window in turn and runs the command there, as typed after `:`, so
-`:windo set number true` numbers the lines of every window. The last
-window stays current. When the command fails, the run stops there and the
+`:windo set number true` numbers the lines of every window. The command
+takes the rest of the line, with each `|` in it. The last window stays
+current. When the command fails, the run stops there and the
 message says why.
 
 ## :wall
@@ -932,6 +952,8 @@ Runs the command at each place of the last list of places, as `:cfdo` does
 once in each file. It opens each place's file, puts the cursor on the
 place and runs the command there, as typed after `:`.
 
+- The command takes the rest of the line, so `:cdo s/a/b/ | update` runs
+  both at each place.
 - Each place stays on its text as the command edits around it.
 - The buffers stay unwritten, and `:wall` writes them.
 - The message says how many places and files it ran in.

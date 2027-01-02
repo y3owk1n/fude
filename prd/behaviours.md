@@ -1687,15 +1687,19 @@ Where fude departs, the line says so and cites the departure in
   a request that carries its secret and names the address it listens on,
   and a post only from its own page. Another site, or a host name that
   points at the machine, never reaches the session.
-- B544 [2] A session has tab pages, each with its own windows, floats
-  and current window, as in Neovim. `:tabnew` and `:tabedit` open one
-  after the current page, on a file or a new empty buffer. `gt`, `{n}gt`,
-  `gT`, `:tabnext` and `:tabprevious` move between them, going round at
-  the ends. `:tabmove` moves the current page, `<C-w>T` moves the window
-  to a page of its own, and `:tabclose`, `:tabonly` and `:q` in a page's
-  last window close pages, showing the page on the right. Closing a page
-  keeps its buffers, and a window whose program runs hides. The last page
-  does not close.
+- B544 [2] A session has tab pages, each with its own windows, floats and
+  current window, as in Neovim. `:tabnew` and `:tabedit` open one after
+  the current page, on a file or a new empty buffer. `gt`, `{n}gt`, `gT`,
+  `:tabnext` and `:tabprevious` move between them, going round at the
+  ends, and `:tabfirst` and `:tablast` go to the ends. `:tabmove` moves
+  the current page, `<C-w>T` moves the window to a page of its own, and
+  `:tabclose`, `:tabonly` and `:q` in a page's last window close pages,
+  showing the page on the right. Closing a page keeps its buffers, and a
+  window whose program runs hides. The last page does not close.
+- B633 [2] `:tabdo cmd` runs cmd in the current window of each tab page,
+  showing each in turn, and stops where it fails. `:tabdo`, `:windo`,
+  `:bufdo`, `:cdo` and `:cfdo` take the rest of the line with each `|` in
+  it, as in Neovim.
 - B425 [2] `:bufdo cmd` shows each buffer being edited in turn and runs
   cmd there, and `:windo cmd` moves to each window in turn and runs cmd
   there, as in Neovim. The last buffer or window stays current. If cmd
