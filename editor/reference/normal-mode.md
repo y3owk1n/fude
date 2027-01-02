@@ -55,19 +55,23 @@ It says so when no substitute was run yet, or the line has no match.
 
 Repeats the last change, as the keys that made it, at the cursor. A count
 replaces the change's own, and the change keeps that count for the next
-`.`. A change made in insert mode repeats with the text typed.
+`.`. A change made in insert mode repeats with the text typed. After a put
+from `"1` to `"8`, `.` puts the next register, so `"1p..` brings back the last
+three deletes of lines.
 
 ```keys
 "|abcdef" "x." "|cdef"
 "|abcdef" "2x." "|ef"
 "|abcdefgh" "x3.." "|h"
 "|a b" "cwx<Esc>w." "x |x"
+"|a\nb\nc" "dddd\"1p." "c\nb\n|a"
 ```
 
 ## :
 
 Opens the command line to type an ex command. With a count it starts
-with the range of n lines from the cursor's, as `3:` types `:.,.+2`.
+with the range of n lines from the cursor's, as `3:` types `:.,.+2`, or as
+many as the text has.
 
 ```keys
 "|a\nb\nc\nd" "2:d<CR>" "|c\nd"
@@ -605,7 +609,7 @@ Starts insert mode before the character under the cursor.
 Joins n lines, at least two, dropping the indent of each line joined and
 putting one space between.
 
-- It puts no space after a blank, before a `)`, or next to an empty line.
+- It puts no space after a blank, before a `)` or for an empty line.
 - The cursor goes to the last join.
 - On the last line it fails.
 
@@ -764,12 +768,14 @@ Records the keys typed into register reg until `q` is typed again.
 
 Starts replace mode, where each character typed takes the place of the
 one under the cursor, and past the line's end adds to it. `<BS>` puts back
-what the last character typed covered. A count does not repeat the text.
+what the last character typed covered. With a count the text goes in n
+times.
 
 ```keys
 "|abc" "Rxy<Esc>" "x|yc"
 "|ab" "Rxyz<Esc>" "xy|z"
 "|abc" "Rxy<BS><Esc>" "|xbc"
+"|abcde" "2Rxy<Esc>" "xyx|ye"
 ```
 
 ## r{char}

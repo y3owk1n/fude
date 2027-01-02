@@ -952,6 +952,9 @@ func wordForward(t Text, p, n int, big, op bool) int {
 				p = next(t, p, end)
 				continue
 			}
+			if op && i == n-1 && !emptyLine(t, p) {
+				break
+			}
 			if p++; op && i == n-1 || p == end || at(t, p) == '\n' {
 				break
 			}

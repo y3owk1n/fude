@@ -56,11 +56,11 @@ var edits = map[string]editKey{
 	"<C-x>": {"subtracts n from the number at or after the cursor", func(m *Machine, _ string, _, n int) error {
 		return m.increment(-n)
 	}},
-	"R": {"types over the text until <Esc>", func(m *Machine, _ string, _, _ int) error {
+	"R": {"types over the text until <Esc>, which types it n times", func(m *Machine, _ string, count, _ int) error {
 		if err := m.startInsert("R", m.h.Cursor()); err != nil {
 			return err
 		}
-		m.mode, m.replaced = Replace, nil
+		m.mode, m.replaced, m.insCount = Replace, nil, count
 		return nil
 	}},
 	"r{char}": {"replaces n characters with char", func(m *Machine, cmd string, _, n int) error {
@@ -102,13 +102,16 @@ func (m *Machine) toggleCase(n int) error {
 
 // join joins n lines below the cursor onto its line. With spaces set, as for
 // J, it drops their indent and puts one space between, except after blanks,
-// before ")" and next to an empty line. The cursor goes to the last join.
+// before ")" or an empty line and while all before is empty. The cursor goes
+// to the last join.
 func (m *Machine) join(n int, spaces bool) error {
 	t, c := m.h.Text(), m.h.Cursor()
 	var edits []Edit
 	cur, shift := -1, 0
+	any := false // some text is before the join
 	for ls := LineStart(t, c); n > 0; n-- {
 		le := LineEnd(t, ls)
+		any = any || le > ls
 		if le == t.Len() {
 			break
 		}
@@ -117,14 +120,14 @@ func (m *Machine) join(n int, spaces bool) error {
 		if spaces {
 			e.End = firstNonBlank(t, next, LineEnd(t, next))
 			last := t.Slice(max(le-1, ls), le)
-			if le > ls && e.End < LineEnd(t, next) && at(t, e.End) != ')' && last != " " && last != "\t" {
+			if any && e.End < LineEnd(t, next) && at(t, e.End) != ')' && last != " " && last != "\t" {
 				e.Text = " "
 			}
 		}
 		edits = append(edits, e)
 		cur = e.Start + shift
 		shift += len(e.Text) - (e.End - e.Start)
-		ls = next
+		ls = e.End
 	}
 	if len(edits) == 0 {
 		m.beep = true

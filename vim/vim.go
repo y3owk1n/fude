@@ -282,6 +282,7 @@ type Machine struct {
 	autoIndent bool // the line's indent came from autoindent and is untouched
 	oneshot    bool // <C-o> is running one normal command
 	armed      bool // that command has begun
+	ended      int  // the line <C-o> was typed at the end of, or -1
 	insFresh   bool // no change made since typing began or an arrow moved
 
 	// U: the text of the line lineMark marks, from before its latest
@@ -491,6 +492,8 @@ func (m *Machine) feed(k Key) error {
 	if a, ok := arrows[k]; ok && (m.mode == Normal || m.mode == Visual) && m.pending == "" {
 		k = a
 	}
+	// A selection's own counts and registers replay where they were typed.
+	selecting := m.mode == Visual
 	var err error
 	switch m.mode {
 	case Insert, Replace:
@@ -500,7 +503,7 @@ func (m *Machine) feed(k Key) error {
 	default:
 		err = m.normal(k)
 	}
-	if !m.counted {
+	if !m.counted || selecting {
 		m.keys = append(m.keys, k)
 	}
 	if m.idle() && m.changed {
@@ -509,11 +512,12 @@ func (m *Machine) feed(k Key) error {
 	}
 	// <C-o> returns to insert mode once its command is done. A command that
 	// enters insert mode ends <C-o>. A visual command returns to insert mode
-	// when visual mode ends.
+	// when visual mode ends, and a command line once it is done.
 	switch {
 	case m.oneshot && m.mode != Normal:
-		m.oneshot = m.mode == Visual
+		m.oneshot = m.mode == Visual || m.mode == Cmdline
 	case m.oneshot && m.idle() && m.armed:
+		m.pastEnd()
 		m.oneshot, m.mode = false, Insert
 		m.h.BeginGroup()
 		m.insStart, m.insFresh = m.h.Cursor(), true
@@ -706,6 +710,11 @@ func (m *Machine) repeat(count int) error {
 	d := m.dot
 	if count > 0 {
 		d.count = count
+	}
+	if d.reg >= '1' && d.reg < '9' {
+		// "1p then . puts the delete before it, then the one before that.
+		d.reg++
+		m.dot.reg = d.reg
 	}
 	var keys []Key
 	if d.reg != 0 {
@@ -944,7 +953,7 @@ func (m *Machine) command(cmd string) error {
 	if m.mode == Visual {
 		count, reg := m.count, m.reg
 		m.count, m.reg = 0, 0
-		m.dotCount, m.dotReg = count, reg
+		m.dotCount, m.dotReg = 0, 0
 		return m.visualKey(cmd, count, reg)
 	}
 	if _, host := m.ops[cmd]; m.op == "" && (operators[cmd] != "" || host) {
@@ -968,6 +977,10 @@ func (m *Machine) command(cmd string) error {
 		return err
 	}
 	if p, k, ok := m.motion(cmd, count, ""); ok {
+		if k != failed {
+			// After <C-o> the cursor stays where a motion puts it.
+			m.ended = -1
+		}
 		switch {
 		case k == failed:
 			m.beep = true
@@ -1126,7 +1139,7 @@ func init() {
 		":": {"opens the command line, with n lines from the cursor's as its range", func(m *Machine, x normalCall) error {
 			line := ""
 			if x.count > 0 {
-				line = ".,.+" + strconv.Itoa(x.count-1)
+				line = ".,.+" + strconv.Itoa(min(x.count, x.t.Lines()-x.t.LineOf(x.c))-1)
 			}
 			m.enterLine(Normal, ":", line)
 			return nil

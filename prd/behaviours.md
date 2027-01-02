@@ -805,7 +805,7 @@ Where fude departs, the line says so and cites the departure in
     With the cursor in the table, all of it shows its text as it is
     (B300).
 - B16 [2] `.` repeats the last change with its count, and a new count
-  replaces it.
+  replaces it. After a put from `"1` to `"8` it puts the next register.
 - B17 [2] `qx ... q` records keys into register `x` and `@x` replays
   them. `@@` repeats the last executed register. `@:` runs the last
   command line again. `:reg x` shows the macro as text, and editing that

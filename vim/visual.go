@@ -189,8 +189,8 @@ var visualOps = map[string]visualOp{
 	"gw": {"gw", true, "formats the selected lines as gq does, leaving the cursor where it was"},
 	"!":  {"!", true, "opens the command line to put the selected lines through a shell command"},
 	">":  {">", true, "indents the selected lines and keeps them selected"}, "<": {"<", true, "outdents the selected lines and keeps them selected"},
-	"X": {"d", true, "deletes the selected lines"}, "D": {"d", true, "deletes the selected lines, or to the end of each line of a block"},
-	"Y": {"y", true, "yanks the selected lines"},
+	"X": {"d", true, "deletes the selected lines, or a block"}, "D": {"d", true, "deletes the selected lines, or to the end of each line of a block"},
+	"Y": {"y", true, "yanks the selected lines, or a block"},
 	"C": {"c", true, "changes the selected lines, or to the end of each line of a block"},
 	"S": {"c", true, "changes the selected lines"}, "R": {"c", true, "changes the selected lines"},
 }
@@ -486,6 +486,8 @@ func (m *Machine) visualKey(cmd string, count int, reg rune) error {
 		case m.visual == "<C-v>" && (cmd == "D" || cmd == "C"):
 			// In a block, they act to the end of every line.
 			r.right = math.MaxInt
+		case m.visual == "<C-v>" && (cmd == "X" || cmd == "Y"):
+			// In a block, they take the block alone.
 		case v.lines && !r.lines:
 			last := r.end
 			if !r.block && last > r.start {
