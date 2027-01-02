@@ -1150,7 +1150,7 @@ Each entry: what differs, then why.
 `~`, `\1`, `\u \U \l \L \e \E` and `\r`. fude translates them onto Go's
 `regexp`. Patterns that need backtracking (backreferences in the pattern,
 lookaround, `\&`) are refused with a message naming the atom. `\=`
-expressions do not exist, since there is no expression language. Why: Go's
+in a replacement is refused, since there is no expression language. Why: Go's
 engine runs in linear time, so no pattern can hang the editor on a large
 file, and the refused atoms are rare in interactive use.
 
@@ -1753,6 +1753,12 @@ fude runs each `+cmd` as a `:` command once the files and modules load, so
 open as printed, and `:` commands already cover every other start-up need.
 A colon before anything but a number stays in the name, as in `C:\a.go`.
 A name that is already a file opens as that file.
+
+### N58. `\n` in a replacement breaks the line
+
+`:s/,/\n/` breaks the line as `\r` does, where Neovim puts a null byte
+(B22). Why: nobody means a null byte, and `\n` is what every other tool
+takes.
 
 ## Open
 

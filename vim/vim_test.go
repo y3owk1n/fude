@@ -458,6 +458,11 @@ func TestB22Substitute(t *testing.T) {
 	}
 }
 
+// B622
+func TestB622SubstituteExtras(t *testing.T) {
+	cases(t)
+}
+
 // B28
 func TestB28StarSearch(t *testing.T) {
 	cases(t)
@@ -1143,7 +1148,7 @@ func TestB141CtrlHDeletes(t *testing.T) {
 	}
 }
 
-// B156
+// B156, B610
 func TestB156TextCommands(t *testing.T) {
 	for _, c := range []struct{ start, keys, want string }{
 		{"|b\na\nc\na", ":sort<CR>", "|a\na\nb\nc"},
@@ -1153,6 +1158,8 @@ func TestB156TextCommands(t *testing.T) {
 		{"z\n|c\nb\na", ":2,3sort<CR>", "z\n|b\nc\na"},
 		{"|a\n  b\nc", ":join<CR>", "|a b\nc"},
 		{"|a\nb\nc", ":1,3j!<CR>", "|abc"},
+		{"|a3\nb1\nc2", ":sort /./<CR>", "|b1\nc2\na3"},
+		{"|a3\nc1\nb2", ":sort /\\a/ r<CR>", "|a3\nb2\nc1"},
 		{"|a\nb\nc\nd", ":2,2j<CR>", "a\n|b\nc\nd"},
 	} {
 		if got, _, _ := run(t, c.start, c.keys); got != c.want {

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Command is an ex command, as help shows it.
@@ -135,12 +136,12 @@ func init() {
 			first, last := x.rangeOrAll()
 			return m.retab(first, last, strings.HasPrefix(x.arg, "!"))
 		}},
-		{Command{"substitute", []string{"s"}, "/{pattern}/{replacement}/[flags]", "replaces the first match of pattern on each line, or every match with g. i ignores case and I matches it"}, (*Machine).exSubstitute},
+		{Command{"substitute", []string{"s"}, "/{pattern}/{replacement}/[flags] [count]", "replaces the first match of pattern on each line, or every match with g. i ignores case and I matches it"}, (*Machine).exSubstitute},
 		{Command{"select", nil, "{query}", "puts a cursor on each capture of a syntax query. Without a range, every line"}, func(m *Machine, x exCall) error {
 			first, last := x.rangeOrAll()
 			return m.selectQuery(x.arg, first, LineEnd(x.t, last))
 		}},
-		{Command{"sort", []string{"sor"}, "[!][n][i][u]", "sorts the lines. ! reverses, n sorts by number, i ignores case and u drops repeats. Without a range, every line"}, func(m *Machine, x exCall) error {
+		{Command{"sort", []string{"sor"}, "[!][n][i][u][r] [/{pattern}/]", "sorts the lines, by what follows pattern, or by its match with r. ! reverses, n sorts by number, i ignores case and u drops repeats. Without a range, every line"}, func(m *Machine, x exCall) error {
 			first, last := x.rangeOrAll()
 			return m.sortLines(first, last, x.arg)
 		}},
@@ -251,8 +252,18 @@ func (m *Machine) exSubstitute(x exCall) error {
 	for len(parts) < 3 {
 		parts = append(parts, "")
 	}
+	if strings.HasPrefix(parts[1], `\=`) {
+		return errors.New(`\= takes an expression, which :s does not have`)
+	}
+	flags, n, err := subFlags(parts[2])
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		x.First, x.Last = x.Last, down(x.t, x.Last, n-1)
+	}
 	pat := cmp.Or(parts[0], m.search.pattern)
-	return m.substitute(x.First, x.Last, pat, parts[1], parts[2])
+	return m.substitute(x.First, x.Last, pat, parts[1], flags)
 }
 
 // exMove runs :m, :t and :co.
@@ -375,43 +386,94 @@ func lines(t Text, from, to int) (Range, error) {
 	return Range{First: t.LineStart(max(from-1, 0)), Last: t.LineStart(max(to-1, 0)), Zero: to == 0}, nil
 }
 
-// sortLines sorts the lines from first to last, as :sort does (B156). The
-// flags in arg are ! to reverse, n to sort by each line's first number, i
-// to ignore case and u to keep one of each line that sorts the same.
+// sortFlags reads the argument of :sort: its flags, and the pattern between
+// two of any character but a letter, with the flags on either side of it.
+// An empty pattern is last, the last search.
+func sortFlags(arg, last string) (flags, pat string, err error) {
+	flags, reverse := strings.CutPrefix(arg, "!")
+	if i := strings.IndexFunc(flags, func(r rune) bool { return r != ' ' && !unicode.IsLetter(r) }); i >= 0 {
+		parts := splitDelim(flags[i+1:], flags[i])
+		pat, flags = cmp.Or(parts[0], last), flags[:i]+strings.Join(parts[1:], "")
+	}
+	flags = strings.ReplaceAll(flags, " ", "")
+	if i := strings.IndexFunc(flags, func(r rune) bool { return !strings.ContainsRune("inur", r) }); i >= 0 {
+		return "", "", fmt.Errorf(":sort has no flag %s", flags[i:])
+	}
+	if reverse {
+		flags += "!"
+	}
+	return flags, pat, nil
+}
+
+// sortLines sorts the lines from first to last, as :sort does (B156, B610).
+// The flags in arg are ! to reverse, n to sort by each line's first number, i
+// to ignore case and u to keep one of each run of equal lines. With a
+// pattern, lines sort by what follows its match, or with r by the match.
 func (m *Machine) sortLines(first, last int, arg string) error {
+	flags, pat, err := sortFlags(arg, m.search.pattern)
+	if err != nil {
+		return err
+	}
 	t := m.h.Text()
 	end := LineEnd(t, last)
-	lines := strings.Split(t.Slice(first, end), "\n")
-	key := func(l string) string {
-		if strings.Contains(arg, "i") {
-			return strings.ToLower(l)
+	type line struct{ text, key string }
+	var lines []line
+	for _, l := range strings.Split(t.Slice(first, end), "\n") {
+		lines = append(lines, line{l, l})
+	}
+	if pat != "" {
+		p, err := m.compile(pat)
+		if err != nil {
+			return err
 		}
-		return l
+		for i, ls := 0, first; i < len(lines); i++ {
+			// A line with no match sorts as an empty one.
+			lines[i].key = ""
+			le := ls + len(lines[i].text)
+			if mts := p.all(t, ls, le); len(mts) > 0 {
+				s, e := p.span(mts[0])
+				lines[i].key = lines[i].text[e:]
+				if strings.Contains(flags, "r") {
+					lines[i].key = lines[i].text[s:e]
+				}
+			}
+			ls = le + 1
+		}
+	}
+	text := func(a, b string) int {
+		if strings.Contains(flags, "i") {
+			a, b = strings.ToLower(a), strings.ToLower(b)
+		}
+		return strings.Compare(a, b)
 	}
 	number := func(l string) (int, bool) {
 		n, err := strconv.Atoi(firstNumber.FindString(l))
 		return n, err == nil
 	}
-	compare := func(a, b string) int {
-		if strings.Contains(arg, "n") {
+	compare := func(a, b line) int {
+		if strings.Contains(flags, "n") {
 			// A line without a number goes before the ones with one.
-			x, okx := number(a)
-			y, oky := number(b)
+			x, okx := number(a.key)
+			y, oky := number(b.key)
 			if c := cmp.Compare(btoi(okx), btoi(oky)); c != 0 || !okx {
 				return c
 			}
 			return cmp.Compare(x, y)
 		}
-		return strings.Compare(key(a), key(b))
+		return text(a.key, b.key)
 	}
 	slices.SortStableFunc(lines, compare)
-	if strings.HasPrefix(arg, "!") {
+	if strings.Contains(flags, "!") {
 		slices.Reverse(lines)
 	}
-	if strings.Contains(arg, "u") {
-		lines = slices.CompactFunc(lines, func(a, b string) bool { return compare(a, b) == 0 })
+	if strings.Contains(flags, "u") {
+		lines = slices.CompactFunc(lines, func(a, b line) bool { return text(a.text, b.text) == 0 })
 	}
-	if err := m.apply([]Edit{{Start: first, End: end, Text: strings.Join(lines, "\n")}}, ":sort"); err != nil {
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = l.text
+	}
+	if err := m.apply([]Edit{{Start: first, End: end, Text: strings.Join(out, "\n")}}, ":sort"); err != nil {
 		return err
 	}
 	m.h.SetCursor(first)

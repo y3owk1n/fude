@@ -38,6 +38,8 @@ var classes = map[byte]string{
 	'w': `[0-9A-Za-z_]`, 'W': `[^0-9A-Za-z_\n]`, 'a': `[A-Za-z]`, 'A': `[^A-Za-z\n]`,
 	'l': `[a-z]`, 'L': `[^a-z\n]`, 'u': `[A-Z]`, 'U': `[^A-Z\n]`,
 	'x': `[0-9A-Fa-f]`, 'X': `[^0-9A-Fa-f\n]`, 'h': `[A-Za-z_]`, 'H': `[^A-Za-z_\n]`,
+	'k': `[\pL\p{Nd}_]`, 'K': `[\pL_]`, 'i': `[\pL\p{Nd}_]`, 'I': `[\pL_]`,
+	'f': `[\pL\p{Nd}/._+,#$%~=-]`, 'F': `[\pL/._+,#$%~=-]`,
 }
 
 // escapes are the backslash characters that stand for one character.
@@ -48,6 +50,9 @@ type token struct {
 	s       string
 	escaped bool
 }
+
+// newline is \n, which ^ may follow and $ may come before.
+var newline = token{"n", true}
 
 // compile translates a Vim pattern to Go's regexp. ~ stands for last, the
 // previous replacement. It ignores case when ignore is set, unless \C asks
@@ -196,7 +201,7 @@ func (c *compiler) sequence(top bool) (string, error) {
 				continue
 			}
 		}
-		s, err := c.atom(t, c.i-1 == start)
+		s, err := c.atom(t, c.i-1 == start || c.toks[c.i-2] == newline)
 		if err != nil {
 			return "", err
 		}
@@ -255,7 +260,7 @@ func (c *compiler) operator(t token, first bool) (string, error) {
 			return "^", nil
 		}
 	case "$":
-		if c.i == len(c.toks) || c.special(c.toks[c.i]) && (c.toks[c.i].s == "|" || c.toks[c.i].s == ")") {
+		if c.i == len(c.toks) || c.toks[c.i] == newline || c.special(c.toks[c.i]) && (c.toks[c.i].s == "|" || c.toks[c.i].s == ")") {
 			return "$", nil
 		}
 	}
@@ -274,7 +279,7 @@ func (c *compiler) operator(t token, first bool) (string, error) {
 	case "{":
 		return c.brace()
 	case "[":
-		return c.bracket(), nil
+		return c.bracket(false), nil
 	case "(":
 		return c.group("(")
 	case "%":
@@ -335,14 +340,19 @@ func (c *compiler) brace() (string, error) {
 	return q, nil
 }
 
-// bracket copies a [] class, or a lone [ as a literal.
-func (c *compiler) bracket() string {
+// bracket copies a [] class, or a lone [ as a literal. The class matches a
+// line break only with newline set, as \_[ sets it.
+func (c *compiler) bracket(newline bool) string {
 	var b strings.Builder
 	b.WriteString("[")
 	j := c.i
-	if j < len(c.toks) && c.toks[j].s == "^" {
+	negated := j < len(c.toks) && c.toks[j].s == "^"
+	if negated {
 		b.WriteString("^")
 		j++
+	}
+	if negated != newline {
+		b.WriteString(`\n`)
 	}
 	if j < len(c.toks) && c.toks[j].s == "]" && !c.toks[j].escaped {
 		b.WriteString(`\]`)
@@ -389,6 +399,8 @@ func (c *compiler) newlineClass() (string, error) {
 		return "^", nil
 	case x == '$':
 		return "$", nil
+	case x == '[':
+		return c.bracket(true), nil
 	case classes[x] != "":
 		cls := classes[x]
 		if strings.HasPrefix(cls, "[^") {

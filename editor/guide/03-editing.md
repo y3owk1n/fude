@@ -161,6 +161,7 @@ A substitute replaces matches with new text.
 
 - `:s/old/new/g` replaces on the line, and `:%s/old/new/g` in the whole
   file.
+- `:s/\%Vold/new/g` from visual mode changes only the selected text.
 - While the command is typed, the window shows each match struck out
   with its replacement.
 - `&` repeats the last substitute, and `g&` repeats it on every line.
@@ -182,6 +183,7 @@ Some commands act on many lines at once.
 
 - `:g/pat/d` deletes every line that matches, and `:v/pat/d` every line
   that does not.
+- `:sort` sorts every line, and `:sort /pat/` by what follows the match.
 - `:5,9normal A;` types `;` at the end of lines 5 to 9.
 - `<C-a>` and `<C-x>` add to and subtract from the number under the
   cursor.
